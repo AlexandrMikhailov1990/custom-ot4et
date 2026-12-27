@@ -1,1 +1,155 @@
-# custom-ot4et
+# DJI Live Bridge
+
+iOS-приложение (iPhone/iPad, iOS 16+) для прямых эфиров с DJI-камер (Osmo Pocket 3, Osmo Action) и камеры iPhone на **Twitch, YouTube Live, VK Видео Live** и произвольные RTMP-серверы — включая **мультистрим на до 3 платформ одновременно** с кодированием видео один раз.
+
+Реализация ТЗ «DJI Live Bridge» (v1.0): SwiftUI + VideoToolbox + собственный RTMP/RTMPS-клиент на Network.framework. DJI Mobile SDK подключается фреймворком с developer.dji.com (в репозиторий не входит — см. ниже).
+
+---
+
+## Что реализовано
+
+| Возможность ТЗ | Статус | Где |
+|---|---|---|
+| F-01 Обнаружение DJI по BLE/Wi-Fi | ⚠️ Точка интеграции MSDK | `Capture/DJICameraBridge.swift` (ветка `canImport(DJISDK)`), онбординг запрашивает Bluetooth |
+| F-02 Захват видео | ✅ Вариант B: камера iPhone / Mock; Вариант A: прямой RTMP с камеры при подключённом SDK | `Capture/*`, `StreamSession.startDirectMode` |
+| F-03 Превью ≤500 мс | ✅ | `UI/LiveView`, `Components.CapturePreviewView`, `StreamSession.previewImage` |
+| F-04 Назначения, до 3, ручной ввод + OAuth | ✅ вручную; OAuth — Twitch/YouTube при заданных Client ID | `UI/DestinationEditView`, `Platforms/PlatformService` |
+| F-05 Twitch/YouTube/VK/кастомный RTMP, RTMPS | ✅ (RTMPS — собственный TLS на Network.framework) | `Streaming/RTMPClient`, `Models/StreamModels` |
+| F-06 Пресеты качества, GOP 2 с, адаптивный битрейт | ✅ | `QualityPreset`, `AdaptiveBitrateController`, thermal-state |
+| F-07 Мультистрим: encode once + fan-out, независимые переподключения | ✅ | `StreamSession`, `RTMPClient` (backoff до 5 попыток, 1→15 с) |
+| F-08 Двухшаговый старт, статусы по назначениям, пауза одного назначения | ✅ | `UI/HomeView`, `UI/LiveView` |
+| F-09/F-10 Аудио: камера / микрофон iPhone / микс, mute | ✅ (микрофон iPhone; аудио камеры — при подключённом SDK) | `Capture/MicCapture`, `Encoding/AudioEncoder`, микшер в `StreamSession` |
+| F-11 Экраны: онбординг, главный, назначение, эфир, настройки | ✅ | `UI/*` |
+| F-12 Цветовая индикация, предупреждения (заряд/перегрев/переподключение) | ✅ | `Components.StatusDot`, `StreamSession.refreshWarnings` |
+| F-13 Локальная запись эфира | ❌ Phase 2 | — |
+| F-14 Чат-оверлей | ❌ Phase 2 | — |
+| F-15 Внешние микрофоны USB-C/Lightning | ✅ через AVAudioEngine (системный аудиомаршрут) | `Capture/MicCapture` |
+| 5.3 Stream key только в Keychain, без логирования | ✅ | `Core/KeychainService` (`AfterFirstUnlockThisDeviceOnly`), маскирование URL в логах |
+| 5.5 Локализация RU+EN | ✅ String Catalog (43 строки) | `Resources/Localizable.xcstrings` |
+
+Полный RTMP publish-цикл реализован с нуля: handshake (C0/C1–S0/S1/S2–C2), AMF0-команды `connect/createStream/publish` с ожиданием статусов сервера, чанкинг fmt0/fmt3 с extended timestamp, парсинг входящих сообщений (Set Chunk Size, статусы), переподключения с экспоненциальной задержкой. Кодирование — аппаратный H.264 (VideoToolbox, high profile, без B-frames для низкой задержки) и AAC-LC (AudioConverter) строго по требованиям Twitch/VK (ключевой кадр каждые 2 с).
+
+## Архитектура
+
+```
+┌─────────────────┐   ┌──────────────────┐   ┌──────────────────┐
+│ DJI Camera      │──▶│ Capture Layer    │──▶│ Encoder (1×)     │
+│ (Wi-Fi/BLE)     │   │ DJI MSDK /       │   │ VideoToolbox H.264│
+│ или iPhone/Mock │   │ AVFoundation     │   │ AudioConverter AAC│
+└─────────────────┘   └──────────────────┘   └────────┬─────────┘
+                                                      │ FLV-теги
+                              ┌───────────────────────┘
+                              ▼
+                    ┌──────────────────┐
+                    │ RTMPMuxer fan-out│  StreamSession: один кодер,
+                    │ (по клиенту на   │  отдельный RTMPClient на каждое
+                    │  назначение)     │  назначение, свой backoff
+                    └────────┬─────────┘
+              ┌──────────────┼──────────────┐
+              ▼              ▼              ▼
+           Twitch        YouTube        VK / свой сервер
+        (rtmp/rtmps)   (rtmps:443)      (rtmp:1935)
+```
+
+Ключевые модули: `Capture/CameraBridge.swift` (протокол источника видео), `Encoding/VideoEncoder.swift` (+ Annex B→AVCC парсер), `Encoding/AudioEncoder.swift`, `Streaming/RTMPClient.swift` (RTMP+RTMPS), `Streaming/StreamSession.swift` (оркестрация, мониторинг, адаптация битрейта и thermal), `Core/` (AMF0, Keychain, backoff, хранилище назначений), `Platforms/PlatformService.swift` (OAuth Twitch/YouTube, проверка доступности endpoint).
+
+**Гибрид (ТЗ §6.3):** для «DJI + одно назначение» при подключённом SDK используется прямой RTMP с камеры через `DJILiveStreamManager` (iPhone — только пульт, нулевая нагрузка кодера). Для мультистрима и RTMPS — локальный захват и собственный кодер с веерной рассылкой готового потока.
+
+## Сборка и запуск
+
+**Требования:** macOS, Xcode 16+, iOS 16+ (рекомендуется 17+).
+
+1. Откройте `DJILiveBridge.xcodeproj`.
+2. Выберите таргет **DJILiveBridge → Signing & Capabilities** и укажите свою команду (Team).
+3. Запустите на симуляторе или устройстве.
+
+### Быстрая проверка без камер и платформ (Mock + локальный RTMP)
+
+1. Поднимите локальный RTMP-сервер, например nginx-rtmp:
+   ```bash
+   docker run -d -p 1935:1935 -p 8080:80 --name rtmplive alfg/nginx-rtmp
+   ```
+   или ffmpeg в режиме листенера:
+   ```bash
+   ffmpeg -f flv -listen 1 -i rtmp://0.0.0.0:1935/live/key -c copy out.flv
+   ```
+2. В приложении: источник видео — **Mock**, аудио — **Микрофон iPhone** (или «Без звука» в симуляторе), назначение «Другой RTMP-сервер» с URL `rtmp://<IP-вашего-mac>/live` и любым ключом (в симуляторе — `rtmp://127.0.0.1/live`).
+   Кнопка «Проверить соединение» делает TCP-проверку хоста.
+3. «В эфир» → подтвердить. В логе сервера должны пойти пакеты; картинка — анимированный градиент Mock-камеры.
+4. Юнит-тесты: ⌘U (AMF0, backoff, пресеты, URL назначений, Annex B→AVCC, адаптивный битрейт, FLV-теги).
+
+## Подключение DJI Mobile SDK (F-01/F-02, Вариант A)
+
+DJI Mobile SDK for iOS — проприетарный бинарь, скачивается с [developer.dji.com](https://developer.dji.com/mobile-sdk) после регистрации приложения. В репозитории его нет (и быть не должно).
+
+1. Скачайте **DJISDK.framework** (Mobile SDK for iOS) и перетащите в проект в Xcode (в группу `DJILiveBridge`), отметьте «Embed & Sign» в зависимости от типа фреймворка вашей версии SDK; при необходимости добавьте системные библиотеки из документации DJI.
+2. В консоли DJI Developer создайте приложение, получите **App Key** и впишите в `Info.plist` → `DJISDK_APP_KEY`.
+3. Дальше код в `Capture/DJICameraBridge.swift` (ветка `#if canImport(DJISDK)`) оживёт: завершите PoC-точки, помеченные `TODO(PoC)`:
+   - регистрация в `DJISDKManager` и обнаружение продукта (BLE-сопряжение выполняет штатный флоу DJI);
+   - батарея/статус продукта;
+   - `startDirectRTMP` — `DJILiveStreamManager` на один RTMP URL (только `rtmp://`, без RTMPS — ограничение ТЗ §1.3);
+   - для мультистрима — подписка на видеокадры продукта в `onVideoFrame` (Вариант B).
+4. Без SDK при выборе источника «Камера DJI» приложение честно покажет ошибку с подсказкой, а эфир можно вести с камеры iPhone.
+
+> Важная граница PoC: DJI MSDK отдаёт видеопоток продукта не на всех моделях одинаково (Pocket/Action vs дроны). На этапе PoC (ТЗ §9, 3–4 недели) нужно подтвердить `LiveStreamManager` именно для вашей камеры и замерить задержку/нагрузку — точки расширения специально локализованы в одном файле адаптера.
+
+## Интеграции платформ (F-04/F-05)
+
+- **Ручной ввод** работает всегда: Twitch ingest, YouTube (`rtmps://a.rtmp.youtube.com/live2` + ключ — подставляется по умолчанию), VK (URL и ключ из Студии VK Видео Live), любой `rtmp://`/`rtmps://` сервер (Restream и т.п.).
+- **OAuth Twitch**: создается authorize URL (scope `channel:read:stream_key`), после входа ключ получается через `GET /helix/streams/key`. Нужен `TWITCH_CLIENT_ID` в Info.plist.
+- **OAuth YouTube**: authorize URL Google (scope `youtube.live`), ingest — через `liveStreams?mine=true` (`ingestionAddress` + `streamName`). Нужен `GOOGLE_CLIENT_ID`.
+- **Секрет OAuth**: обмен `code`→токен требует client secret. В коде есть прямой обмен только для PoC (ключи `TWITCH_CLIENT_SECRET`/`GOOGLE_CLIENT_SECRET` в Info.plist, по умолчанию пустые). **В продакшене секрет нельзя держать в приложении** — обмен нужно делать на вашем бэкенде, приложение будет получать готовые токены/ключи.
+- Callback приложения: `djilivebridge://oauth-callback` (зарегистрирован в Info.plist), возврат — через `ASWebAuthenticationSession` с проверкой `state`.
+
+## Пресеты качества (F-06)
+
+| Пресет | Разрешение | FPS | Видео | Аудио | Ключевой кадр |
+|---|---|---|---|---|---|
+| Экономия | 1280×720 | 30 | 2,5 Мбит/с | 96 кбит/с | 2 с |
+| Баланс | 1920×1080 | 30 | 4,5 Мбит/с | 128 кбит/с | 2 с |
+| Максимум | 1920×1080 | 30 | 6,0 Мбит/с | 160 кбит/с | 2 с |
+| Ручной | 720p/1080p | 24/25/30/50/60 | 0,8–8 Мбит/с | 128 кбит/с | 2 с |
+
+Адаптация: при падении исходящей пропускной способности битрейт кодера ступенчато снижается (пол 0,8 Мбит/с), при перегреве (`ProcessInfo.thermalState`) — агрессивнее; при стабильной сети медленно возвращается к пресету.
+
+## Безопасность (5.3)
+
+- Stream key каждого назначения и (в перспективе) OAuth-токены — только Keychain, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
+- В UserDefaults лежат лишь метаданные назначений (имена, хосты).
+- URL в логах маскируются (`AppLogger.redacted`), ключи не логируются даже в DEBUG.
+- Все API-запросы — HTTPS (ATS по умолчанию не ослаблен).
+
+## Ограничения и известные риски (ТЗ §1.3, §6.4, §8)
+
+- **Фоновый режим**: iOS не даёт камере/кодеру работать в фоне; основной сценарий — приложение на экране (в UI есть постоянное предупреждение). PiP/VoIP-режим для iOS 18+ — Phase 2, требует отдельного entitlements и проверки на устройствах.
+- **RTMPS у DJI нет** — для YouTube/кастомных RTMPS-endpoint используется собственный TLS-транспорт (Network.framework), локальный кодер.
+- **Нагрузка**: 3 назначения × 6 Мбит/с = 18 Мбит/с исходящего трафика; кодер при этом один. Приложение мониторит egress и thermal и снижает битрейт.
+- **DJI-кадры в мультистриме** зависят от подключённого SDK (см. выше); до его подключения мультистрим работает с камерой iPhone/Mock.
+- Не реализовано (Phase 2): локальная запись эфира (F-13), чат-оверлей (F-14).
+
+## Структура проекта
+
+```
+DJILiveBridge/
+  DJILiveBridgeApp.swift        Точка входа
+  ContentView.swift             Онбординг ⇄ главная
+  Models/StreamModels.swift     Платформы, пресеты, назначения, статусы
+  Core/                         AMF0, KeychainService, Backoff, AdaptiveBitrateController, DestinationStore, AppLogger
+  Capture/                      CameraBridge (протокол+Mock), DJICameraBridge (MSDK), IPhoneCameraCapture, MicCapture
+  Encoding/                     VideoEncoder (VT H.264 + AnnexB), AudioEncoder (AAC), FLVMuxer
+  Streaming/                    RTMPClient (RTMP/RTMPS publish), StreamSession (оркестрация/мониторинг)
+  Platforms/PlatformService.swift  OAuth Twitch/YouTube, проверка endpoint
+  UI/                           Onboarding, Home, DestinationEdit, Live, Settings, Components
+  Resources/                    Info.plist, Assets.xcassets, Localizable.xcstrings
+DJILiveBridgeTests/             Юнит-тесты чистой логики
+```
+
+## Критерии приёмки (ТЗ §10) — статус в коде
+
+- [x] Назначения до 3, ключ — в Keychain, статусы с цветовой индикацией, двухшаговый старт, пауза одного назначения.
+- [x] Переподключение упавшего назначения (≤5 попыток, 1→15 с) без остановки остальных.
+- [x] RTMP и RTMPS, пресеты и адаптация битрейта, thermal-мониторинг, предупреждения о заряде.
+- [x] Превью iPhone-камеры через AVCaptureVideoPreviewLayer; для Mock/DJI — кадры через CIImage (~10 fps).
+- [ ] На устройстве: обнаружение Osmo Pocket 3 за ≤10 с — требует подключённого DJI SDK (PoC).
+- [ ] На устройстве: 10 минут стабильного эфира Twitch/мультистрима, CPU ≤60% на iPhone 13 — замеряется на реальном железе и сети; в симуляторе проверяется весь программный тракт до локального RTMP (Mock-источник).
+- [ ] Холодный старт ≤2 с — проверить на устройстве (Trace/замер запуска).

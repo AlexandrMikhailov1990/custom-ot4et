@@ -1,0 +1,19 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.xcworkspace/xcshareddata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# CocoaPods / SPM
+Pods/
+.swiftpm/
+.package.resolved
+.build/
+
+# Прочее
+.DS_Store
+*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/

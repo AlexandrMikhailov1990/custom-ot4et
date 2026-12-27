@@ -1,0 +1,523 @@
+import AVFoundation
+import CoreGraphics
+import CoreImage
+import Foundation
+import UIKit
+
+/// Оркестратор эфира: capture → encode (один раз) → fan-out на RTMP-клиентов (F-07).
+/// Мониторинг битрейта/egress, адаптация битрейта, thermal-state, статусы назначений.
+@MainActor
+final class StreamSession: ObservableObject {
+    enum CameraSource: String, CaseIterable {
+        case dji = "Камера DJI"
+        case iphone = "Камера iPhone"
+        case mock = "Mock (симулятор)"
+    }
+
+    enum AudioSource: String, CaseIterable {
+        case none = "Без звука"
+        case microphone = "Микрофон iPhone"
+        case camera = "Микрофон камеры"
+        case mix = "Камера + iPhone"
+    }
+
+    struct Config {
+        var cameraSource: CameraSource
+        var audioSource: AudioSource
+        var preset: QualityPreset
+        /// Готовые publish-URL (с ключами из Keychain) по id назначений.
+        var destinations: [(destination: StreamDestination, publishURL: URL)]
+    }
+
+    // MARK: Публикуемое состояние для UI
+
+    @Published private(set) var isLive = false
+    @Published private(set) var isStarting = false
+    @Published private(set) var elapsed: TimeInterval = 0
+    @Published private(set) var destinationStates: [UUID: DestinationRuntimeState] = [:]
+    @Published private(set) var cameraStateText: String = "Камера не подключена"
+    @Published private(set) var cameraBatteryPercent: Int?
+    /// Суммарный исходящий трафик (все назначения), бит/с.
+    @Published private(set) var measuredEgressBps: Int = 0
+    /// Целевой битрейт видеокодера, бит/с (меняется адаптацией).
+    @Published private(set) var currentVideoBitrateBps: Int = 0
+    @Published private(set) var warningText: String?
+    @Published var errorMessage: String?
+
+    /// Превью для источников без AVCaptureVideoPreviewLayer (DJI/Mock), ~10 fps.
+    @Published private(set) var previewImage: CGImage?
+    /// Слой превью для камеры iPhone.
+    @Published private(set) var previewLayer: AVCaptureVideoPreviewLayer?
+
+    var isMuted = false {
+        didSet {
+            if isMuted { AppLogger.shared.log("Аудио приглушено пользователем", category: "session") }
+        }
+    }
+
+    // MARK: Внутреннее состояние
+
+    private var bridge: CameraBridge?
+    private var micCapture: MicCaptureService?
+    private var videoEncoder: VideoEncoder?
+    private var audioEncoder: AudioEncoder?
+    private var clients: [UUID: RTMPClient] = [:]
+    private var destinationsByID: [UUID: StreamDestination] = [:]
+    private var activeConfig: Config?
+    private var directMode = false
+
+    private let sessionQueue = DispatchQueue(label: "stream.session", qos: .userInitiated)
+    private var lastVideoConfigTag: Data?
+    private var lastAudioConfigTag: Data?
+    private var audioSource: AudioSource = .none
+
+    // Аудио-микшер: буферы по источникам, на вход кодера — 48 кГц стерео.
+    private var micPending: [Float] = []
+    private var cameraPending: [Float] = []
+
+    private var startUptime: DispatchTime?
+    private var elapsedTimer: Timer?
+    private var statsTimer: Timer?
+    private var lastStatsUptime: DispatchTime = .now()
+    private var adaptive: AdaptiveBitrateController?
+
+    private let previewContext = CIContext()
+    private var lastPreviewUptime: DispatchTime = .now()
+
+    // MARK: Старт/стоп
+
+    func start(config: Config) {
+        guard !isLive, !isStarting else { return }
+        isStarting = true
+        errorMessage = nil
+        activeConfig = config
+        audioSource = config.audioSource
+        destinationsByID = Dictionary(uniqueKeysWithValues: config.destinations.map { ($0.destination.id, $0.destination) })
+
+        do {
+            let bridge = try makeBridge(for: config)
+            self.bridge = bridge
+            bridge.onStateChange = { [weak self] state in
+                Task { @MainActor in self?.cameraStateText = Self.describe(cameraState: state, source: config.cameraSource) }
+            }
+            bridge.onVideoFrame = { [weak self] frame in self?.handleVideoFrame(frame) }
+            bridge.onAudioFrame = { [weak self] frame in self?.handleCameraAudioFrame(frame) }
+            previewLayer = bridge.previewLayer
+
+            // Гибридный путь (6.3): одна DJI-камера + одно назначение —
+            // прямой RTMP с камеры через LiveStreamManager, без локального кодера.
+            let singleDestination = config.destinations.count == 1
+            directMode = config.cameraSource == .dji && singleDestination && bridge.supportsDirectRTMP
+
+            if directMode {
+                startDirectMode(bridge: bridge, config: config)
+            } else {
+                startEncodedMode(bridge: bridge, config: config)
+            }
+        } catch {
+            stop()
+            failStart(error)
+        }
+    }
+
+    func stop() {
+        elapsedTimer?.invalidate()
+        statsTimer?.invalidate()
+        elapsedTimer = nil
+        statsTimer = nil
+
+        if directMode {
+            bridge?.stopDirectRTMP()
+        }
+        bridge?.stop()
+        micCapture?.stop()
+        sessionQueue.async { [weak self] in
+            self?.videoEncoder?.stop()
+            self?.audioEncoder = nil
+        }
+        for client in clients.values { client.disconnect() }
+        clients.removeAll()
+        videoEncoder = nil
+        micCapture = nil
+        bridge = nil
+        previewLayer = nil
+        previewImage = nil
+        lastVideoConfigTag = nil
+        lastAudioConfigTag = nil
+        micPending = []
+        cameraPending = []
+        suppressPreviewFrames = false
+
+        isLive = false
+        isStarting = false
+        elapsed = 0
+        measuredEgressBps = 0
+        currentVideoBitrateBps = 0
+        warningText = nil
+        for key in destinationStates.keys { destinationStates[key] = .stopped }
+        cameraStateText = "Камера не подключена"
+        AppLogger.shared.log("Эфир остановлен пользователем", category: "session")
+    }
+
+    /// В закодированном режиме у каждого назначения есть свой RTMP-клиент;
+    /// в прямом DJI-режиме пауза по назначениям недоступна.
+    var supportsDestinationPause: Bool { !clients.isEmpty }
+
+    /// Пауза/возобновление одного назначения (F-08).
+    func setDestinationPaused(_ paused: Bool, destinationID: UUID) {
+        guard let client = clients[destinationID] else { return }
+        if paused {
+            client.pause()
+        } else {
+            client.resume()
+        }
+    }
+
+    // MARK: Создание источника
+
+    private func makeBridge(for config: Config) throws -> CameraBridge {
+        let bridge: CameraBridge
+        switch config.cameraSource {
+        case .dji:
+            let dji = DJICameraBridge()
+            bridge = dji
+        case .iphone:
+            let iphone = IPhoneCameraBridge()
+            iphone.preferredSessionPreset = config.preset.height >= 1080 ? .hd1920x1080 : .hd1280x720
+            bridge = iphone
+        case .mock:
+            bridge = MockCameraBridge()
+        }
+        // Для прямого пути камеру не «стартим» как источник кадров:
+        // LiveStreamManager сам управляет захватом.
+        if !(config.cameraSource == .dji && config.destinations.count == 1) {
+            try bridge.start()
+        }
+        cameraStateText = "Камера: \(bridge.deviceName)"
+        if let battery = bridge.batteryLevel { cameraBatteryPercent = battery }
+        return bridge
+    }
+
+    private func startDirectMode(bridge: CameraBridge, config: Config) {
+        guard let first = config.destinations.first else {
+            failStart(CameraBridgeError.directRTMPUnsupported)
+            return
+        }
+        destinationStates[first.destination.id] = .connecting
+        bridge.startDirectRTMP(url: first.publishURL) { [weak self] result in
+            Task { @MainActor in
+                guard let self else { return }
+                switch result {
+                case .success:
+                    self.beginLiveTimers()
+                    self.destinationStates[first.destination.id] = .publishing
+                    self.isStarting = false
+                    self.isLive = true
+                    AppLogger.shared.log("Прямой эфир с DJI-камеры запущен", category: "session")
+                case .failure(let error):
+                    self.failStart(error)
+                }
+            }
+        }
+    }
+
+    private func startEncodedMode(bridge: CameraBridge, config: Config) throws {
+        let preset = config.preset
+        adaptive = AdaptiveBitrateController(presetBitrateBps: preset.videoBitrateBps)
+        currentVideoBitrateBps = preset.videoBitrateBps
+
+        let encoder = VideoEncoder(preset: preset)
+        videoEncoder = encoder
+
+        // Конфиг-теги и кадры идут строго по sessionQueue — порядок гарантирован.
+        encoder.onNewParameterSets = { [weak self] sps, pps in
+            guard let self else { return }
+            sessionQueue.async {
+                let tag = FLVMuxer.videoConfigTag(sps: sps, pps: pps)
+                self.lastVideoConfigTag = tag
+                for client in self.clients.values where client.isPublishing {
+                    client.sendTag(typeId: 9, payload: tag, timestampMs: 0)
+                }
+            }
+        }
+        encoder.onEncoded = { [weak self] frame in
+            guard let self else { return }
+            sessionQueue.async {
+                let tag = FLVMuxer.videoTag(avccData: frame.data, isKeyFrame: frame.isKeyFrame)
+                let timestamp = self.correctedTimestamp(frame.ptsMs, startUptime: self.startUptime)
+                for client in self.clients.values where client.isPublishing {
+                    client.sendTag(typeId: 9, payload: tag, timestampMs: timestamp)
+                }
+            }
+        }
+        try encoder.start()
+
+        // Аудио
+        if config.audioSource != .none {
+            let audioEncoder = AudioEncoder(bitrateBps: preset.audioBitrateBps)
+            self.audioEncoder = audioEncoder
+            audioEncoder.onEncoded = { [weak self] data, ptsMs in
+                guard let self else { return }
+                sessionQueue.async {
+                    let tag = FLVMuxer.audioTag(aacData: data)
+                    for (id, client) in self.clients where client.isPublishing {
+                        guard self.destinationsByID[id]?.audioEnabled ?? true else { continue }
+                        client.sendTag(typeId: 8, payload: tag, timestampMs: ptsMs)
+                    }
+                }
+            }
+            lastAudioConfigTag = FLVMuxer.audioConfigTag(asc: audioEncoder.audioSpecificConfig)
+
+            if config.audioSource == .microphone || config.audioSource == .mix {
+                let mic = MicCaptureService()
+                micCapture = mic
+                mic.onAudioFrame = { [weak self] frame in self?.handleMicAudioFrame(frame) }
+                try mic.start()
+            }
+        }
+
+        // RTMP-клиенты: по одному на назначение (F-07).
+        for (destination, url) in config.destinations {
+            let client = RTMPClient(destinationID: destination.id, label: destination.name, publishURL: url)
+            clients[destination.id] = client
+            destinationStates[destination.id] = .connecting
+            client.onStateChange = { [weak self] state in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.destinationStates[destination.id] = state
+                    if case .failed(let message) = state {
+                        self.warningText = "\(destination.name): \(message)"
+                    }
+                    self.refreshLiveFlag()
+                }
+            }
+            client.onPublishReady = { [weak self] readyClient in
+                guard let self else { return }
+                sessionQueue.async {
+                    if let tag = self.lastVideoConfigTag {
+                        readyClient.sendTag(typeId: 9, payload: tag, timestampMs: 0)
+                    }
+                    if destination.audioEnabled, let config = activeConfig, config.audioSource != .none,
+                       let tag = lastAudioConfigTag {
+                        readyClient.sendTag(typeId: 8, payload: tag, timestampMs: 0)
+                    }
+                    Task { @MainActor in self.beginLiveTimersIfNeeded() }
+                }
+            }
+        }
+        for client in clients.values { client.connect() }
+
+        // Таймеры статистики работают с момента старта (даже до первого publishing:
+        // egress тогда 0, адаптация не вредит).
+        beginLiveTimers()
+        isStarting = false
+        isLive = true
+        AppLogger.shared.log("Эфир запущен: \(config.destinations.count) назнач., пресет \(preset.title) \(preset.width)×\(preset.height)@\(preset.fps)", category: "session")
+    }
+
+    // MARK: Кадры
+
+    private nonisolated func handleVideoFrame(_ frame: VideoFrame) {
+        // Вызывается с очереди захвата; VideoEncoder сам ставит кадр в свою очередь.
+        videoEncoder?.encode(pixelBuffer: frame.pixelBuffer, pts: frame.pts)
+        updatePreviewThrottled(frame.pixelBuffer)
+    }
+
+    private nonisolated func updatePreviewThrottled(_ pixelBuffer: CVPixelBuffer) {
+        // Троттлинг ~10 fps и только для источников без preview-слоя.
+        let now = DispatchTime.now()
+        guard now.uptimeNanoseconds - lastPreviewUptime.uptimeNanoseconds > 100_000_000 else { return }
+        lastPreviewUptime = now
+        guard previewLayer == nil else { return }
+        let cgImage = previewContext.createCGImage(CIImage(cvPixelBuffer: pixelBuffer), from: CIImage(cvPixelBuffer: pixelBuffer).extent)
+        Task { @MainActor in self.previewImage = cgImage }
+    }
+
+    private nonisolated func handleMicAudioFrame(_ frame: AudioPCMFrame) {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            micPending.append(contentsOf: frame.samples)
+            flushAudioLocked()
+        }
+    }
+
+    private nonisolated func handleCameraAudioFrame(_ frame: AudioPCMFrame) {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            cameraPending.append(contentsOf: frame.samples)
+            flushAudioLocked()
+        }
+    }
+
+    /// Микширование (F-10): выбранный источник или сумма (камера + iPhone).
+    /// Вызывать только на sessionQueue.
+    private func flushAudioLocked() {
+        guard let audioEncoder else { return }
+        let chunkFrames = 1024
+        let chunkSamples = chunkFrames * 2
+
+        switch audioSource {
+        case .microphone:
+            guard micPending.count >= chunkSamples else { return }
+            let chunk = Array(micPending.prefix(chunkSamples))
+            micPending.removeFirst(chunkSamples)
+            audioEncoder.feedInterleaved(isMuted ? [Float](repeating: 0, count: chunkSamples) : chunk)
+        case .camera:
+            guard cameraPending.count >= chunkSamples else { return }
+            let chunk = Array(cameraPending.prefix(chunkSamples))
+            cameraPending.removeFirst(chunkSamples)
+            audioEncoder.feedInterleaved(isMuted ? [Float](repeating: 0, count: chunkSamples) : chunk)
+        case .mix:
+            guard micPending.count >= chunkSamples, cameraPending.count >= chunkSamples else { return }
+            var mixed = [Float](repeating: 0, count: chunkSamples)
+            for index in 0..<chunkSamples {
+                mixed[index] = max(-1, min(1, micPending[index] * 0.8 + cameraPending[index] * 0.8))
+            }
+            micPending.removeFirst(chunkSamples)
+            cameraPending.removeFirst(chunkSamples)
+            audioEncoder.feedInterleaved(isMuted ? [Float](repeating: 0, count: chunkSamples) : mixed)
+        case .none:
+            break
+        }
+    }
+
+    // MARK: Таймеры, статистика, адаптация
+
+    private func beginLiveTimersIfNeeded() {
+        if elapsedTimer == nil { beginLiveTimers() }
+    }
+
+    private func beginLiveTimers() {
+        guard elapsedTimer == nil else { return }
+        startUptime = .now()
+        lastStatsUptime = .now()
+
+        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let start = self.startUptime else { return }
+                self.elapsed = Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1e9
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        elapsedTimer = timer
+
+        let statsTimer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.updateStats() }
+        }
+        RunLoop.main.add(statsTimer, forMode: .common)
+        self.statsTimer = statsTimer
+    }
+
+    private func updateStats() {
+        guard isLive else { return }
+        var totalBytes = 0
+        var publishingCount = 0
+        for client in clients.values {
+            totalBytes += client.drainBytesSent()
+            if client.isPublishing { publishingCount += 1 }
+        }
+        if directMode {
+            measuredEgressBps = 0
+            return
+        }
+        measuredEgressBps = totalBytes * 8
+
+        // Адаптация битрейта: измеренный egress в пересчёте на один поток.
+        if var controller = adaptive, publishingCount > 0 {
+            let perStreamBps = measuredEgressBps / publishingCount
+            let newBitrate = controller.evaluate(
+                measuredThroughputBps: perStreamBps,
+                thermal: Self.currentThermalLevel(),
+                elapsedSinceLastEvaluation: 1.0)
+            adaptive = controller
+            if newBitrate != currentVideoBitrateBps {
+                currentVideoBitrateBps = newBitrate
+                videoEncoder?.setBitrate(newBitrate)
+                AppLogger.shared.log("Адаптация битрейта → \(newBitrate / 1000) кбит/с (egress/поток ~\(perStreamBps / 1000) кбит/с)", category: "session")
+            }
+        }
+
+        refreshWarnings()
+    }
+
+    private func refreshWarnings() {
+        var warnings: [String] = []
+
+        switch ProcessInfo.processInfo.thermalState {
+        case .serious:
+            warnings.append("Устройство нагревается — битрейт снижен. Следите за температурой.")
+        case .critical:
+            warnings.append("Перегрев! Битрейт сильно снижен. Дайте устройству остыть.")
+        default:
+            break
+        }
+
+        if let battery = bridge?.batteryLevel, battery < 20 {
+            warnings.append("Низкий заряд камеры DJI (\(battery)%).")
+        }
+        if UIDevice.current.batteryLevel >= 0, UIDevice.current.batteryLevel < 0.2 {
+            warnings.append("Низкий заряд iPhone (\(Int(UIDevice.current.batteryLevel * 100))%).")
+        }
+        if clients.values.contains(where: { if case .reconnecting = $0.state { true } else { false } }) {
+            warnings.append("Одно из назначений переподключается — остальные потоки продолжают работу.")
+        }
+
+        warningText = warnings.first
+    }
+
+    private func refreshLiveFlag() {
+        // Эфир считается активным, пока жив хотя бы один поток; isLive выставляется
+        // при старте и снимается только stop(), поэтому здесь только статус-синхронизация.
+        if destinationStates.values.contains(where: { $0.isPublishing }) {
+            if warningText?.contains("переподключается") == true { warningText = nil }
+        }
+    }
+
+    private func correctedTimestamp(_ candidateMs: Int, startUptime: DispatchTime?) -> Int {
+        // Видео PTS приходит либо от камеры (реальное время), либо от Mock (0.., 1/30...).
+        // Нормализуем к «мс от старта эфира»: если PTS выглядит как абсолютное время
+        // захвата (больше длительности эфира), вычитаем baseline первого кадра.
+        guard let startUptime else { return max(0, candidateMs) }
+        let elapsedMs = Int(closedRangeMillisecondsSinceStart(to: startUptime))
+        if candidateMs > elapsedMs + 5_000, candidateMs > 0 {
+            // Абсолютный PTS — используем монотонное время сессии.
+            return elapsedMs
+        }
+        return max(0, candidateMs)
+    }
+
+    private func closedRangeMillisecondsSinceStart(to start: DispatchTime) -> UInt64 {
+        let delta = DispatchTime.now().uptimeNanoseconds &- start.uptimeNanoseconds
+        return delta / 1_000_000
+    }
+
+    private func failStart(_ error: Error) {
+        isStarting = false
+        isLive = false
+        errorMessage = error.localizedDescription
+        cameraStateText = "Ошибка: \(error.localizedDescription)"
+        AppLogger.shared.log("Не удалось запустить эфир: \(error.localizedDescription)", category: "session")
+    }
+
+    // MARK: Helpers
+
+    private static func currentThermalLevel() -> ThermalLevel {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: return .nominal
+        case .fair: return .fair
+        case .serious: return .serious
+        case .critical: return .critical
+        @unknown default: return .fair
+        }
+    }
+
+    private static func describe(cameraState: CameraConnectionState, source: CameraSource) -> String {
+        switch cameraState {
+        case .disconnected: return "Камера отключена"
+        case .discovering: return "Поиск камеры DJI…"
+        case .connected: return "Камера подключена"
+        case .unavailable(let reason): return "Камера недоступна: \(reason)"
+        case .failed(let message): return "Ошибка камеры: \(message)"
+        }
+    }
+}

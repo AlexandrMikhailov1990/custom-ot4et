@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>DJI Live Bridge</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+
+	<!-- Разрешения (F-11): камера/микрофон — AVFoundation, Bluetooth — сопряжение DJI, локальная сеть — Wi-Fi линк камеры и локальные RTMP -->
+	<key>NSCameraUsageDescription</key>
+	<string>Камера нужна для прямого эфира. DJI-камера также может использоваться как источник видео.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Микрофон нужен, чтобы зрители слышали звук во время прямого эфира.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Bluetooth нужен для обнаружения и сопряжения камеры DJI по Wi-Fi.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>Bluetooth нужен для обнаружения и сопряжения камеры DJI по Wi-Fi.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Локальная сеть нужна для подключения камеры DJI по Wi-Fi и проверки локальных RTMP-серверов.</string>
+
+	<!-- OAuth callback (F-04) -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.djilivebridge.oauth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>djilivebridge</string>
+			</array>
+		</dict>
+	</array>
+
+	<!-- Ключи интеграций. Заполняются локально (см. README); в репозитории — пустые заглушки. -->
+	<key>DJISDK_APP_KEY</key>
+	<string></string>
+	<key>TWITCH_CLIENT_ID</key>
+	<string></string>
+	<key>TWITCH_CLIENT_SECRET</key>
+	<string></string>
+	<key>GOOGLE_CLIENT_ID</key>
+	<string></string>
+	<key>GOOGLE_CLIENT_SECRET</key>
+	<string></string>
+</dict>
+</plist>

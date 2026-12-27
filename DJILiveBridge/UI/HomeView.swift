@@ -1,0 +1,370 @@
+import SwiftUI
+
+private struct LiveRoute: Hashable {}
+
+/// Главный экран (F-11): статус камеры, назначения, пресет качества, кнопка «В эфир».
+struct HomeView: View {
+    @EnvironmentObject private var store: DestinationStore
+    @EnvironmentObject private var session: StreamSession
+
+    @AppStorage("cameraSource") private var cameraSourceRaw = StreamSession.CameraSource.mock.rawValue
+    @AppStorage("audioSource") private var audioSourceRaw = StreamSession.AudioSource.microphone.rawValue
+    @AppStorage("presetID") private var presetID = QualityPreset.balanced.id
+    @AppStorage("customWidth") private var customWidth = 1920
+    @AppStorage("customHeight") private var customHeight = 1080
+    @AppStorage("customFPS") private var customFPS = 30
+    @AppStorage("customBitrateKbps") private var customBitrateKbps = 4500
+
+    @State private var navigationPath = NavigationPath()
+    @State private var showStartConfirmation = false
+    @State private var showSettings = false
+    @State private var localError: String?
+
+    private var cameraSource: StreamSession.CameraSource {
+        StreamSession.CameraSource(rawValue: cameraSourceRaw) ?? .mock
+    }
+    private var audioSource: StreamSession.AudioSource {
+        StreamSession.AudioSource(rawValue: audioSourceRaw) ?? .microphone
+    }
+
+    var body: some View {
+        NavigationStack(path: $navigationPath) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    if session.isLive {
+                        liveBanner
+                    }
+                    cameraSection
+                    destinationsSection
+                    qualitySection
+                    audioSection
+                    ForegroundWarningBanner()
+                    goLiveButton
+                }
+                .padding()
+            }
+            .navigationTitle("DJI Live Bridge")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Настройки")
+                }
+            }
+            .navigationDestination(for: StreamDestination.self) { destination in
+                DestinationEditView(destination: destination)
+            }
+            .navigationDestination(for: LiveRoute.self) { _ in
+                LiveView()
+            }
+            .sheet(isPresented: $showSettings) {
+                NavigationStack {
+                    SettingsView()
+                }
+            }
+            .confirmationDialog(
+                "Начать трансляцию?",
+                isPresented: $showStartConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("В эфир") { startBroadcast() }
+                Button("Отмена", role: .cancel) {}
+            } message: {
+                Text(confirmMessage)
+            }
+            .alert("Ошибка", isPresented: errorAlertBinding) {
+                Button("Понятно", role: .cancel) { session.errorMessage = nil; localError = nil }
+            } message: {
+                Text(session.errorMessage ?? localError ?? "")
+            }
+        }
+    }
+
+    // MARK: Секции
+
+    private var liveBanner: some View {
+        Button {
+            navigationPath.append(LiveRoute())
+        } label: {
+            HStack {
+                Circle().fill(.red).frame(width: 10, height: 10)
+                Text("Эфир идёт • \(FormatHelper.duration(session.elapsed))")
+                    .font(.headline)
+                Spacer()
+                Image(systemName: "chevron.right")
+            }
+            .padding()
+            .background(Color.red.opacity(0.12))
+            .cornerRadius(12)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var cameraSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Источник видео").font(.headline)
+            Picker("Источник видео", selection: $cameraSourceRaw) {
+                ForEach(StreamSession.CameraSource.allCases, id: \.self) { source in
+                    Text(source.rawValue).tag(source.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .disabled(session.isLive)
+
+            HStack {
+                Image(systemName: "video.fill")
+                Text(session.isLive ? session.cameraStateText : cameraHint)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                Spacer()
+                if let battery = session.cameraBatteryPercent {
+                    Label("\(battery)%", systemImage: "battery.\(batteryLevelSymbol(battery))")
+                        .font(.subheadline)
+                        .foregroundColor(battery < 20 ? .red : .secondary)
+                }
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(12)
+    }
+
+    private var cameraHint: String {
+        switch cameraSource {
+        case .dji: return "Камера DJI найдётся по Bluetooth в начале эфира"
+        case .iphone: return "Встроенная камера iPhone (работает и в симуляторе без камеры — нет)"
+        case .mock: return "Синтетическая картинка для проверки RTMP"
+        }
+    }
+
+    private func batteryLevelSymbol(_ percent: Int) -> String {
+        switch percent {
+        case 76...100: return "100"
+        case 51...75: return "75"
+        case 26...50: return "50"
+        case 1...25: return "25"
+        default: return "0"
+        }
+    }
+
+    private var destinationsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Назначения").font(.headline)
+                Spacer()
+                Text("\(store.enabledDestinations.count) из \(StreamDestination.maxActiveDestinations) в эфире")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                Button {
+                    guard store.destinations.count < StreamDestination.maxActiveDestinations else {
+                        localError = "Можно добавить не более \(StreamDestination.maxActiveDestinations) назначений."
+                        return
+                    }
+                    let draft = StreamDestination(name: "Новое назначение", platform: .custom, baseURLString: "")
+                    navigationPath.append(draft)
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                }
+                .accessibilityLabel("Добавить назначение")
+            }
+
+            if store.destinations.isEmpty {
+                Text("Нет назначений. Нажмите «+», чтобы добавить Twitch, YouTube, VK или свой RTMP-сервер.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+
+            ForEach(store.destinations) { destination in
+                destinationRow(destination)
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(12)
+    }
+
+    private func destinationRow(_ destination: StreamDestination) -> some View {
+        let runtimeState = session.destinationStates[destination.id] ?? .idle
+        let hasKey = store.hasStreamKey(for: destination)
+        return HStack(spacing: 10) {
+            StatusDot(state: session.isLive ? runtimeState : .idle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(destination.name).font(.body)
+                Text(destination.platform.displayName)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                if let host = URL(string: destination.baseURLString)?.host {
+                    Text(host)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+            }
+            Spacer()
+            if destination.isEnabled && !hasKey {
+                Text("нет ключа")
+                    .font(.caption)
+                    .foregroundColor(.red)
+            }
+            Toggle("", isOn: Binding(
+                get: { destination.isEnabled },
+                set: { store.setEnabled($0, for: destination) }
+            ))
+            .labelsHidden()
+            .disabled(session.isLive)
+            Image(systemName: "chevron.right")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+
+    private var qualitySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Качество").font(.headline)
+            Picker("Пресет качества", selection: $presetID) {
+                ForEach(QualityPreset.all, id: \.id) { preset in
+                    Text(preset.title).tag(preset.id)
+                }
+                Text("Ручной").tag("custom")
+            }
+            .pickerStyle(.segmented)
+
+            if presetID == "custom" {
+                customQualityControls
+            } else if let preset = QualityPreset.all.first(where: { $0.id == presetID }) {
+                Text("\(preset.width)×\(preset.height), \(preset.fps) fps, \(FormatHelper.bitrate(preset.videoBitrateBps)), ключ каждые \(preset.keyframeIntervalSeconds) c")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(12)
+    }
+
+    private var customQualityControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("Разрешение", selection: Binding(
+                get: { "\(customWidth)x\(customHeight)" },
+                set: { value in
+                    let parts = value.split(separator: "x").compactMap { Int($0) }
+                    if parts.count == 2 {
+                        customWidth = parts[0]
+                        customHeight = parts[1]
+                    }
+                }
+            )) {
+                Text("1280×720").tag("1280x720")
+                Text("1920×1080").tag("1920x1080")
+            }
+            .pickerStyle(.segmented)
+
+            Picker("Кадры в секунду", selection: $customFPS) {
+                ForEach([24, 25, 30, 50, 60], id: \.self) { fps in
+                    Text("\(fps)").tag(fps)
+                }
+            }
+            .pickerStyle(.segmented)
+            Text("FPS").font(.caption).foregroundColor(.secondary)
+
+            HStack {
+                Text("Битрейт видео").font(.subheadline)
+                Spacer()
+                Text("\(customBitrateKbps) кбит/с").font(.subheadline).foregroundColor(.secondary)
+            }
+            Slider(value: Binding(
+                get: { Double(customBitrateKbps) },
+                set: { customBitrateKbps = Int($0) }
+            ), in: 800...8000, step: 100)
+        }
+    }
+
+    private var audioSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Аудио").font(.headline)
+            Picker("Источник аудио", selection: $audioSourceRaw) {
+                ForEach(StreamSession.AudioSource.allCases, id: \.self) { source in
+                    Text(source.rawValue).tag(source.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .disabled(session.isLive)
+        }
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(12)
+    }
+
+    private var goLiveButton: some View {
+        Button {
+            showStartConfirmation = true
+        } label: {
+            HStack {
+                Circle().fill(.white).frame(width: 12, height: 12)
+                Text(session.isLive ? "Эфир уже идёт" : "В эфир")
+                    .font(.headline)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.red)
+        .disabled(session.isLive || store.enabledDestinations.filter { store.hasStreamKey(for: $0) }.isEmpty)
+    }
+
+    // MARK: Логика старта
+
+    private var errorAlertBinding: Binding<Bool> {
+        Binding(
+            get: { session.errorMessage != nil || localError != nil },
+            set: { if !$0 { session.errorMessage = nil; localError = nil } }
+        )
+    }
+
+    private var confirmMessage: String {
+        let count = store.enabledDestinations.filter { store.hasStreamKey(for: $0) }.count
+        let names = store.enabledDestinations.filter { store.hasStreamKey(for: $0) }.map(\.name).joined(separator: ", ")
+        return "Трансляция начнётся на \(count) назнач.: \(names). Приложение нужно держать открытым."
+    }
+
+    private var selectedPreset: QualityPreset? {
+        if presetID == "custom" {
+            return try? QualityPreset.custom(
+                width: customWidth, height: customHeight, fps: customFPS,
+                videoBitrateBps: customBitrateKbps * 1000)
+        }
+        return QualityPreset.all.first { $0.id == presetID } ?? .balanced
+    }
+
+    private func startBroadcast() {
+        guard let preset = selectedPreset else {
+            localError = "Проверьте ручные настройки качества."
+            return
+        }
+        let enabled = store.enabledDestinations.filter { store.hasStreamKey(for: $0) }
+        guard !enabled.isEmpty else {
+            localError = "Нет включённых назначений с заданным stream key."
+            return
+        }
+        let resolved: [(destination: StreamDestination, publishURL: URL)] = enabled.compactMap { destination in
+            store.publishURL(for: destination).map { (destination, $0) }
+        }
+        guard resolved.count == enabled.count else {
+            localError = "У одного из назначений некорректный RTMP URL."
+            return
+        }
+        let config = StreamSession.Config(
+            cameraSource: cameraSource,
+            audioSource: audioSource,
+            preset: preset,
+            destinations: resolved)
+        session.start(config: config)
+        if session.errorMessage == nil {
+            navigationPath.append(LiveRoute())
+        }
+    }
+}
