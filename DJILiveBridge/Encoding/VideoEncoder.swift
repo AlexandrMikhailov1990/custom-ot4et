@@ -97,9 +97,9 @@ final class VideoEncoder {
                 codecType: kCMVideoCodecType_H264,
                 encoderSpecification: nil,
                 imageBufferAttributes: nil,
-                refinedOptions: nil,
+                compressedDataAllocator: nil,
                 outputCallback: videoEncoderOutputCallback,
-                outputCallbackRefCon: Unmanaged.passUnretained(self).toOpaque(),
+                refcon: Unmanaged.passUnretained(self).toOpaque(),
                 compressionSessionOut: &newSession)
             guard status == noErr, let newSession else {
                 throw VideoEncoderError.createFailed(status: status)
@@ -112,7 +112,7 @@ final class VideoEncoder {
             setProperty(kVTCompressionPropertyKey_MaxKeyFrameInterval, NSNumber(value: preset.keyframeIntervalFrames))
             setProperty(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, NSNumber(value: preset.keyframeIntervalSeconds))
             setProperty(kVTCompressionPropertyKey_ExpectedFrameRate, NSNumber(value: preset.fps))
-            VTCompressionSessionPrepareToEncodeFrame(newSession)
+            VTCompressionSessionPrepareToEncodeFrames(newSession)
         }
     }
 
@@ -132,7 +132,7 @@ final class VideoEncoder {
             guard let self, let session else { return }
             guard bitrateBps != currentBitrateBps else { return }
             currentBitrateBps = bitrateBps
-            VTSessionSetProperty(session, kVTCompressionPropertyKey_AverageBitRate, NSNumber(value: bitrateBps))
+            VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: NSNumber(value: bitrateBps))
         }
     }
 
@@ -145,9 +145,9 @@ final class VideoEncoder {
             let status = VTCompressionSessionEncodeFrame(
                 session, imageBuffer: buffer,
                 presentationTimeStamp: timestamp,
-                durationTimeStamp: .invalid,
+                duration: .invalid,
                 frameProperties: nil,
-                sourceFrameRefCon: nil,
+                sourceFrameRefcon: nil,
                 infoFlagsOut: nil)
             if status != noErr {
                 AppLogger.shared.log("VTCompressionSessionEncodeFrame: \(status)", category: "encoder")
@@ -156,6 +156,24 @@ final class VideoEncoder {
     }
 
     // MARK: queue
+
+    /// Ключевой кадр в AVCC: первый NAL — IDR (тип 5) или SPS (тип 7).
+    /// (Attachment API CMSampleBufferGetAttachment в новом SDK недоступен из Swift.)
+    private func containsKeyFrameNAL(_ data: Data) -> Bool {
+        data.withUnsafeBytes { raw -> Bool in
+            guard let base = raw.baseAddress?.assumingMemoryBound(to: UInt8.self), raw.count >= 5 else { return false }
+            var offset = 0
+            while offset + 4 < raw.count {
+                let len = Int(base[offset]) << 24 | Int(base[offset + 1]) << 16
+                    | Int(base[offset + 2]) << 8 | Int(base[offset + 3])
+                guard len > 0, offset + 4 < raw.count else { return false }
+                let nalType = base[offset + 4] & 0x1F
+                if nalType == 5 || nalType == 7 { return true }
+                offset += 4 + len
+            }
+            return false
+        }
+    }
 
     fileprivate func handleEncoded(_ sampleBuffer: CMSampleBuffer) {
         let status = CMSampleBufferGetDataBuffer(sampleBuffer).map { blockBuffer -> (Data, Bool) in
@@ -167,7 +185,7 @@ final class VideoEncoder {
                 return (Data(), false)
             }
             let raw = Data(bytes: dataPointer, count: totalLength)
-            let isKey = CMSampleBufferGetAttachment(sampleBuffer, kCMAttachmentKey_NotSync, nil) == nil
+            let isKey = containsKeyFrameNAL(raw)
             return (raw, isKey)
         }
         guard let (rawData, isKeyFrame) = status, !rawData.isEmpty else { return }
@@ -203,7 +221,7 @@ final class VideoEncoder {
 
     private func setProperty(_ key: CFString, _ value: CFTypeRef) {
         guard let session else { return }
-        VTSessionSetProperty(session, key, value)
+        VTSessionSetProperty(session, key: key, value: value)
     }
 
     /// VideoToolbox ожидает буферы ровно размера пресета; при несовпадении

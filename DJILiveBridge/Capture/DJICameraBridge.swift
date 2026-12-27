@@ -287,7 +287,7 @@ final class DJIBLESession: NSObject, ObservableObject {
         scanningInternal = true
         setPhaseLocked(.scanning)
         DispatchQueue.main.async { [weak self] in self?.discoveredDevices = [] }
-        central.scanForPeripherals(withServices: nil, options: [CBScanOptionAllowDuplicatesKey: true])
+        central.scanForPeripherals(withServices: nil, options: ["CBScanOptionAllowDuplicatesKey": true])
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.central?.stopScan()

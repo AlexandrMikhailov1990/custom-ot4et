@@ -113,8 +113,8 @@ final class ChatSpeechAnnouncer: NSObject, ObservableObject {
     static func bestVoice(languageCode: String, genderRaw: String) -> AVSpeechSynthesisVoice? {
         let voices = AVSpeechSynthesisVoice.speechVoices()
         let gender: AVSpeechSynthesisVoiceGender? = switch genderRaw {
-        case "feminine": AVSpeechSynthesisVoiceGender.feminine
-        case "masculine": AVSpeechSynthesisVoiceGender.masculine
+        case "feminine": AVSpeechSynthesisVoiceGender.female
+        case "masculine": AVSpeechSynthesisVoiceGender.male
         default: nil
         }
         func pick(from candidates: [AVSpeechSynthesisVoice]) -> AVSpeechSynthesisVoice? {

@@ -67,7 +67,24 @@ final class AudioEncoder {
     private func encodeChunk(_ samples: [Float]) {
         guard let converter else { return }
         // Входной блок: отдаём ровно один пакет (2048 флоатов) из переданного чанка.
-        let inputCallback: AudioConverterComplexInputProc = { _, ioNumberDataPackets, ioData, _, userData in
+
+        let box = AudioInputBox(samples: samples, remainingFrames: framesPerPacket)
+        let refCon = Unmanaged.passUnretained(box).toOpaque()
+
+        var outputBufferStorage = [UInt8](repeating: 0, count: 8192)
+        var packetDescription = AudioStreamPacketDescription(
+            mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteSize: 0)
+        var packetsToEncode: UInt32 = 1
+        let ptsMs = Int(Double(totalFramesFed - framesPerPacket) / Double(sampleRate) * 1000)
+
+        let status = outputBufferStorage.withUnsafeMutableBufferPointer { storage -> OSStatus in
+            var bufferList = AudioBufferList(
+                mNumberBuffers: 1,
+                mBuffers: AudioBuffer(mNumberChannels: UInt32(channels),
+                                      mDataByteSize: UInt32(storage.count),
+                                      mData: storage.baseAddress))
+            return AudioConverterFillComplexBuffer(
+                converter, { _, ioNumberDataPackets, ioData, _, userData in
             guard let userData else { return noErr }
             let box = Unmanaged<AudioInputBox>.fromOpaque(userData).takeUnretainedValue()
             let framesToRead = min(Int(ioNumberDataPackets.pointee), box.remainingFrames)
@@ -87,29 +104,11 @@ final class AudioEncoder {
             box.offsetFrames += framesToRead
             box.remainingFrames -= framesToRead
             return noErr
-        }
-
-        let box = AudioInputBox(samples: samples, remainingFrames: framesPerPacket)
-        let refCon = Unmanaged.passUnretained(box).toOpaque()
-
-        var outputBufferStorage = [UInt8](repeating: 0, count: 8192)
-        var packetDescription = AudioStreamPacketDescription(
-            mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteSize: 0)
-        var packetsToEncode: UInt32 = 1
-        let ptsMs = Int(Double(totalFramesFed - framesPerPacket) / Double(sampleRate) * 1000)
-
-        let status = outputBufferStorage.withUnsafeMutableBufferPointer { storage -> OSStatus in
-            var bufferList = AudioBufferList(
-                mNumberBuffers: 1,
-                mBuffers: AudioBuffer(mNumberChannels: UInt32(channels),
-                                      mDataByteSize: UInt32(storage.count),
-                                      mData: storage.baseAddress))
-            return AudioConverterFillComplexBuffer(
-                converter, inputCallback, refCon,
+                }, refCon,
                 &packetsToEncode, &bufferList, &packetDescription)
         }
-        guard status == noErr, packetDescription.mDataByteCount > 0 else { return }
-        let data = Data(bytes: outputBufferStorage, count: Int(packetDescription.mDataByteCount))
+        guard status == noErr, packetDescription.mDataByteSize > 0 else { return }
+        let data = Data(bytes: outputBufferStorage, count: Int(packetDescription.mDataByteSize))
         onEncoded?(data, max(0, ptsMs))
     }
 }
