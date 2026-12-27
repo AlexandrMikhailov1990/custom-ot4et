@@ -77,7 +77,7 @@ final class VideoEncoder {
     /// Вызывается на `queue`.
     var onEncoded: ((EncodedVideoFrame) -> Void)?
     /// SPS/PPS изменились — нужно отправить новый AVC-config всем клиентам. Вызывается на `queue`.
-    var onNewParameterSets: ((sps: Data, pps: Data) -> Void)?
+    var onNewParameterSets: ((_ sps: Data, _ pps: Data) -> Void)?
 
     private(set) var currentBitrateBps: Int
     private let ciContext = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
