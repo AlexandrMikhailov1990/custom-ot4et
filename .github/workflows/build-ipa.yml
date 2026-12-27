@@ -42,10 +42,24 @@ jobs:
         run: |
           set +e
           emit() { echo "::warning::$1"; }
-          ls -la DJILiveBridge.xcodeproj DJILiveBridge.xcodeproj/xcshareddata/xcschemes || true
-          plutil -lint DJILiveBridge.xcodeproj/project.pbxproj | while IFS= read -r l; do emit "plutil: $l"; done
-          python3 -c "import xml.etree.ElementTree as ET; ET.parse('DJILiveBridge.xcodeproj/xcshareddata/xcschemes/DJILiveBridge.xcscheme'); print('scheme XML OK')" 2>&1 | while IFS= read -r l; do emit "scheme: $l"; done
-          xcodebuild -list -project DJILiveBridge.xcodeproj 2>&1 | head -n 60 | while IFS= read -r l; do emit "xcodebuild-list: $l"; done
+          ls /Applications | grep -i xcode | while IFS= read -r l; do emit "xcodes: $l"; done
+          try_list() {
+            local label="$1"
+            emit "=== try: $label (xcodebuild $(xcodebuild -version 2>/dev/null | head -1))"
+            xcodebuild -list -project DJILiveBridge.xcodeproj 2>&1 | grep -E "error:|setOwner|damaged|Schemes|Targets:" | head -n 8 | while IFS= read -r l; do emit "$label: $l"; done
+          }
+          cp DJILiveBridge.xcodeproj/project.pbxproj /tmp/pbxproj.bak
+          try_list "A-baseline"
+          sed -i '' 's/objectVersion = 56;/objectVersion = 77;/' DJILiveBridge.xcodeproj/project.pbxproj
+          try_list "B-objectVersion77"
+          cp /tmp/pbxproj.bak DJILiveBridge.xcodeproj/project.pbxproj
+          for xc in /Applications/Xcode_16*.app; do
+            if [ -d "$xc" ]; then
+              sudo xcode-select -s "$xc" >/dev/null 2>&1
+              try_list "C-$(basename "$xc")"
+            fi
+          done
+          cp /tmp/pbxproj.bak DJILiveBridge.xcodeproj/project.pbxproj
 
       - name: Build unsigned .app
         run: |
