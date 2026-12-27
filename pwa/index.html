@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DJI Live Bridge</title>
+  <meta name="description" content="Веб-версия DJI Live Bridge: камера телефона, эфир по WebRTC (WHIP), запись и объединённый чат площадок с озвучкой.">
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <!-- iOS: запуск как приложения с экрана «Домой» -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Live Bridge">
+  <meta name="theme-color" content="#0b0e14">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="app-header">
+  <img src="icons/icon-192.png" alt="">
+  <h1>DJI Live Bridge</h1>
+  <span class="status-pill"><span id="statusDot" class="status-dot"></span><span id="statusText">Готово</span></span>
+</header>
+
+<main>
+  <!-- ============ ЭКРАН: ЭФИР ============ -->
+  <section id="screen-live" class="screen active">
+    <div class="preview-wrap" id="previewWrap">
+      <video id="preview" autoplay playsinline muted></video>
+      <div class="preview-placeholder">
+        <div class="cam-emoji">📹</div>
+        <div>Камера выключена.<br>Нажмите «Включить камеру».</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button id="btnCamera" class="btn" type="button">📷 Включить камеру</button>
+        <button id="btnFlip" class="btn" type="button" disabled>⇄ Другая камера</button>
+      </div>
+
+      <label class="field" style="margin-top:12px">
+        <span class="fl-label">Качество захвата</span>
+        <select id="selResolution">
+          <option value="720">720p — экономно</option>
+          <option value="1080" selected>1080p — стандарт</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span class="fl-label">Битрейт эфира</span>
+        <select id="selPreset">
+          <option value="economy">Экономия — 2,5 Мбит/с</option>
+          <option value="balanced" selected>Баланс — 4,5 Мбит/с</option>
+          <option value="maximum">Максимум — 6 Мбит/с</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span class="fl-label">Адрес WHIP-сервера (необязательно)</span>
+        <input id="whipUrl" type="url" inputmode="url" placeholder="https://…/whip" autocomplete="off">
+      </label>
+
+      <div class="row">
+        <button id="btnGoLive" class="btn btn-live" type="button" disabled>🔴 В эфир</button>
+        <button id="btnRecord" class="btn btn-record" type="button" disabled>● Запись</button>
+      </div>
+
+      <div id="liveError" class="error-line"></div>
+      <div id="camStats" class="stats-line"></div>
+
+      <div class="hint-box" style="margin-top:10px">
+        Браузер не может слать RTMP напрямую на Twitch/YouTube/VK — для эфира нужен
+        сервер-посредник. Бесплатный вариант на домашний компьютер/CPU-сервер одной командой:
+        <code>docker run -it --rm -p 8889:8889 bluenviron/mediamtx</code> — затем укажите выше
+        адрес вида <code>http://IP:8889/mystream/whip</code>, а в MediaMTX настройте пересылку
+        (RTMP-публикация) на площадки. Либо просто записывайте эфир в файл кнопкой «Запись».
+      </div>
+    </div>
+
+    <div class="card install-banner" id="installBanner" hidden>
+      <h2>Установить как приложение</h2>
+      <p id="installText">Эта страница может работать как приложение с экрана «Домой»: без AltStore, подписей и сроков годности.</p>
+      <div class="row">
+        <button id="btnInstall" class="btn" type="button" hidden>Установить приложение</button>
+      </div>
+      <p id="iosInstallHint" hidden>В Safari нажмите «Поделиться» (квадрат со стрелкой) → «На экран „Домой“» → «Добавить».</p>
+    </div>
+  </section>
+
+  <!-- ============ ЭКРАН: ЧАТ ============ -->
+  <section id="screen-chat" class="screen">
+    <div class="card">
+      <h2>Единый чат площадок</h2>
+      <p>Сообщения Twitch, YouTube, VK и своего сервера — одной лентой. Настройки подключений — на экране «Настройки».</p>
+
+      <div class="chat-toolbar">
+        <label class="chip"><input type="checkbox" id="tglTwitch" checked><span class="dot" style="background:var(--twitch)"></span>Twitch</label>
+        <label class="chip"><input type="checkbox" id="tglYouTube" checked><span class="dot" style="background:var(--youtube)"></span>YouTube</label>
+        <label class="chip"><input type="checkbox" id="tglVk" checked><span class="dot" style="background:var(--vk)"></span>VK</label>
+        <label class="chip"><input type="checkbox" id="tglCustom"><span class="dot" style="background:#8a94a6"></span>Свой</label>
+        <label class="chip"><input type="checkbox" id="tglDemo"><span class="dot" style="background:var(--amber)"></span>Демо</label>
+      </div>
+
+      <div class="switch-row">
+        <div>Озвучка сообщений<small>Читает входящие вслух; донаты — в первую очередь. Звук слышен только вам, в эфир не попадает.</small></div>
+        <input type="checkbox" id="tglTts" checked>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <button id="btnTtsStop" class="btn" type="button">⏭ Пропустить произносимое</button>
+      </div>
+
+      <div id="providerStatuses"></div>
+    </div>
+
+    <div id="chatFeed" class="chat-feed">
+      <div class="chat-empty" id="chatEmpty">
+        Чат пуст. Включите площадки выше и заполните настройки подключений
+        (Twitch читается без ключей — достаточно имени канала).
+      </div>
+    </div>
+
+    <div class="chat-send-row">
+      <input id="chatInput" type="text" placeholder="Сообщение в чат (Twitch — при заданном OAuth-токене)" autocomplete="off">
+      <button id="btnSend" class="btn" type="button">Отправить</button>
+    </div>
+    <div id="sendResult" class="stats-line"></div>
+  </section>
+
+  <!-- ============ ЭКРАН: НАСТРОЙКИ ============ -->
+  <section id="screen-settings" class="screen">
+    <h3 class="section-title">Twitch</h3>
+    <div class="card">
+      <label class="field">
+        <span class="fl-label">Канал (логин, напр. shroud)</span>
+        <input id="twitchChannel" type="text" placeholder="имя_канала" autocomplete="off">
+      </label>
+      <label class="field">
+        <span class="fl-label">OAuth-токен для отправки (необязательно)</span>
+        <input id="twitchToken" type="password" placeholder="oauth:…" autocomplete="off">
+      </label>
+      <p>Чтение чата работает без токена. Токен нужен только чтобы писать сообщения от вашего имени.</p>
+    </div>
+
+    <h3 class="section-title">YouTube</h3>
+    <div class="card">
+      <label class="field">
+        <span class="fl-label">API-ключ YouTube Data API</span>
+        <input id="youtubeApiKey" type="password" placeholder="AIza…" autocomplete="off">
+      </label>
+      <label class="field">
+        <span class="fl-label">liveChatId трансляции</span>
+        <input id="youtubeLiveChatId" type="text" placeholder="KkMr…" autocomplete="off">
+      </label>
+      <p>Чтение — через официальное API по ключу. Ключ создаётся в Google Cloud Console (YouTube Data API v3).</p>
+    </div>
+
+    <h3 class="section-title">VK Видео Live</h3>
+    <div class="card">
+      <label class="field">
+        <span class="fl-label">Короткое имя канала (slug)</span>
+        <input id="vkSlug" type="text" placeholder="например, mychannel" autocomplete="off">
+      </label>
+      <p>Читается анонимно. Из браузера запрос может блокировать CORS — тогда используйте чат нативного приложения.</p>
+    </div>
+
+    <h3 class="section-title">Свой чат-сервер</h3>
+    <div class="card">
+      <label class="field">
+        <span class="fl-label">URL JSON-ленты сообщений</span>
+        <input id="customChatUrl" type="url" inputmode="url" placeholder="https://…/chat.json" autocomplete="off">
+      </label>
+      <p>Ожидается массив сообщений или объект с массивом <code>messages</code>; поля автора/текста распознаются по именам author/name, text/message.</p>
+    </div>
+
+    <div class="card">
+      <h2>Безопасность и ограничения</h2>
+      <p>Все ключи и токены хранятся только в памяти этого браузера (localStorage) и никуда не отправляются, кроме серверов самих площадок. Не используйте PWA на чужих устройствах.</p>
+      <p>Ограничения браузера: нет прямого RTMP на площадки (эфир — через WHIP-посредник или запись в файл), нет подключения к DJI-камере по Bluetooth на iOS. Для полного сценария (мультистрим, DJI, ключи в Keychain) используйте нативное приложение.</p>
+      <div class="row">
+        <button id="btnResetSettings" class="btn" type="button">Сбросить все настройки</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav" aria-label="Разделы">
+  <button type="button" data-screen="live" class="active"><span class="nav-ico">🎬</span>Эфир</button>
+  <button type="button" data-screen="chat"><span class="nav-ico">💬</span>Чат</button>
+  <button type="button" data-screen="settings"><span class="nav-ico">⚙️</span>Настройки</button>
+</nav>
+
+<noscript><p style="padding:16px;text-align:center">Для работы веб-версии нужен включённый JavaScript.</p></noscript>
+<script src="app.js" defer></script>
+</body>
+</html>
