@@ -104,7 +104,7 @@ enum PlatformService {
             "redirect_uri": redirectURI,
         ]
         let json = try await postForm(url: "https://id.twitch.tv/oauth2/token", form: form, platform: "Twitch")
-        return parseTokens(json, platform: "Twitch")
+        return try parseTokens(json, platform: "Twitch")
     }
 
     static func exchangeGoogleCode(_ code: String) async throws -> OAuthTokens {
@@ -118,7 +118,7 @@ enum PlatformService {
             "redirect_uri": redirectURI,
         ]
         let json = try await postForm(url: "https://oauth2.googleapis.com/token", form: form, platform: "YouTube")
-        return parseTokens(json, platform: "YouTube")
+        return try parseTokens(json, platform: "YouTube")
     }
 
     static func refreshTwitchAccessToken(refreshToken: String) async throws -> OAuthTokens {
@@ -131,7 +131,7 @@ enum PlatformService {
             "refresh_token": refreshToken,
         ]
         let json = try await postForm(url: "https://id.twitch.tv/oauth2/token", form: form, platform: "Twitch")
-        return parseTokens(json, platform: "Twitch")
+        return try parseTokens(json, platform: "Twitch")
     }
 
     static func refreshGoogleAccessToken(refreshToken: String) async throws -> OAuthTokens {
@@ -144,7 +144,7 @@ enum PlatformService {
             "refresh_token": refreshToken,
         ]
         let json = try await postForm(url: "https://oauth2.googleapis.com/token", form: form, platform: "YouTube")
-        return parseTokens(json, platform: "YouTube")
+        return try parseTokens(json, platform: "YouTube")
     }
 
     // MARK: Хранение OAuth-токенов в Keychain (нужны провайдерам единого чата)

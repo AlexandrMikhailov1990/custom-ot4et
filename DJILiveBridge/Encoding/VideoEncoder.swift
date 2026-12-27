@@ -179,8 +179,8 @@ final class VideoEncoder {
         let status = CMSampleBufferGetDataBuffer(sampleBuffer).map { blockBuffer -> (Data, Bool) in
             var dataPointer: UnsafeMutableRawPointer?
             var totalLength = 0
-            let copyStatus = CMBlockBufferGetDataPointer(blockBuffer, atOffset: 0, lengthForOutput: nil,
-                                                         totalLength: &totalLength, dataPointer: &dataPointer)
+            let copyStatus = CMBlockBufferGetDataPointer(blockBuffer, atOffset: 0, lengthAtOffsetOut: nil,
+                                                         totalLengthOut: &totalLength, dataPointerOut: &dataPointer)
             guard copyStatus == kCMBlockBufferNoErr, let dataPointer, totalLength > 0 else {
                 return (Data(), false)
             }
@@ -207,8 +207,8 @@ final class VideoEncoder {
         var spsSize = 0
         var ppsPointer: UnsafePointer<UInt8>!
         var ppsSize = 0
-        guard CMVideoFormatDescriptionGetH264ParameterSetAtIndex(formatDescription, 0, &spsPointer, &spsSize) == noErr,
-              CMVideoFormatDescriptionGetH264ParameterSetAtIndex(formatDescription, 1, &ppsPointer, &ppsSize) == noErr,
+        guard CMVideoFormatDescriptionGetH264ParameterSetAtIndex(formatDescription, parameterSetIndex: 0, parameterSetPointerOut: &spsPointer, parameterSetSizeOut: &spsSize, parameterSetCountOut: nil, nalUnitHeaderLengthOut: nil) == noErr,
+              CMVideoFormatDescriptionGetH264ParameterSetAtIndex(formatDescription, parameterSetIndex: 1, parameterSetPointerOut: &ppsPointer, parameterSetSizeOut: &ppsSize, parameterSetCountOut: nil, nalUnitHeaderLengthOut: nil) == noErr,
               spsPointer != nil, ppsPointer != nil, spsSize > 0, ppsSize > 0 else { return }
 
         let sps = Data(bytes: spsPointer, count: spsSize)
