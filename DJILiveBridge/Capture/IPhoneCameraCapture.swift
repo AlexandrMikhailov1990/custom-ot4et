@@ -94,7 +94,6 @@ final class IPhoneCameraBridge: NSObject, CameraBridge {
         videoOutput.videoSettings = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
         ]
-        videoOutput.alwaysDiscardsLateFrames = true
         guard session.canAddOutput(videoOutput) else { throw CameraBridgeError.noDevice }
         session.addOutput(videoOutput)
         videoOutput.setSampleBufferDelegate(self, queue: sessionQueue)

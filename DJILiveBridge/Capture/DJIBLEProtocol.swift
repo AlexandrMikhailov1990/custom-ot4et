@@ -96,7 +96,7 @@ struct DUMLPacket {
         bytes.reserveCapacity(totalLength)
         bytes.append(DUML.magic)
         bytes.append(UInt8(totalLength & 0xFF))
-        bytes.append(UInt8(DUML.version | (((totalLength >> 8) << 2) & 0x3C)))
+        bytes.append(UInt8(Int(DUML.version) | (((totalLength >> 8) << 2) & 0x3C)))
         bytes.append(DUML.crc8(bytes))
         bytes.append(contentsOf: [UInt8(target & 0xFF), UInt8((target >> 8) & 0xFF)])
         bytes.append(contentsOf: sequenceBytes)

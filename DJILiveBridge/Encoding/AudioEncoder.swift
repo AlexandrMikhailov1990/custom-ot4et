@@ -67,7 +67,7 @@ final class AudioEncoder {
     private func encodeChunk(_ samples: [Float]) {
         guard let converter else { return }
         // Входной блок: отдаём ровно один пакет (2048 флоатов) из переданного чанка.
-        let inputCallback: AudioConverterInputProc = { _, ioNumberDataPackets, ioData, _, userData in
+        let inputCallback: AudioConverterComplexInputProc = { _, ioNumberDataPackets, ioData, _, userData in
             guard let userData else { return noErr }
             let box = Unmanaged<AudioInputBox>.fromOpaque(userData).takeUnretainedValue()
             let framesToRead = min(Int(ioNumberDataPackets.pointee), box.remainingFrames)
@@ -94,7 +94,7 @@ final class AudioEncoder {
 
         var outputBufferStorage = [UInt8](repeating: 0, count: 8192)
         var packetDescription = AudioStreamPacketDescription(
-            mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteCount: 0)
+            mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteSize: 0)
         var packetsToEncode: UInt32 = 1
         let ptsMs = Int(Double(totalFramesFed - framesPerPacket) / Double(sampleRate) * 1000)
 

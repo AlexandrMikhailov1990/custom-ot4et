@@ -111,7 +111,7 @@ final class VideoEncoder {
             setProperty(kVTCompressionPropertyKey_AverageBitRate, NSNumber(value: currentBitrateBps))
             setProperty(kVTCompressionPropertyKey_MaxKeyFrameInterval, NSNumber(value: preset.keyframeIntervalFrames))
             setProperty(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, NSNumber(value: preset.keyframeIntervalSeconds))
-            setProperty(kVTCompressionPropertyKey_ExpectedSourceFrameIntervalDuration, NSNumber(value: 1.0 / Double(preset.fps)))
+            setProperty(kVTCompressionPropertyKey_ExpectedFrameRate, NSNumber(value: preset.fps))
             VTCompressionSessionPrepareToEncodeFrame(newSession)
         }
     }
