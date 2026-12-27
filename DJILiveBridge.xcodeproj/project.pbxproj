@@ -304,7 +304,7 @@
 		A700229C3AC2DAE057FE5B27 /* DJILiveBridgeTests */ = {
 			isa = PBXNativeTarget; buildConfigurationList = 0F471B4923D46E58DCE40A0E /* Build configuration list for PBXNativeTarget "DJILiveBridgeTests" */;
 			buildPhases = (D3B6D4B6799995BE6A7BCB75 /* Sources */,35F1006C97E0D485FB4F1132 /* Frameworks */,6D500EBBE8103AB1D9AC843C /* Resources */,);
-			buildRules = (); dependencies = (4B28E826828125D7A3C2BDBC /* PBXTargetDependency */,E3435DDA2687639586BF0B70 /* DJILiveBridge */);
+			buildRules = (); dependencies = (4B28E826828125D7A3C2BDBC /* PBXTargetDependency */,);
 			name = DJILiveBridgeTests; productName = DJILiveBridgeTests;
 			productReference = DFDED23FA58339F9273F6C84 /* DJILiveBridgeTests.xctest */; productType = "com.apple.product-type.bundle.unit-test";
 		};
