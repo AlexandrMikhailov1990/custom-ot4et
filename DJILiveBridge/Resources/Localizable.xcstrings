@@ -1,49 +1,746 @@
 {
-  "sourceLanguage" : "ru",
-  "strings" : {
-    "LIVE" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "LIVE" } } } },
-    "DJI Live Bridge" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "DJI Live Bridge" } } } },
-    "Прямые эфиры с DJI по всему интернету" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Live streams from DJI, everywhere" } } } },
-    "Подключите камеру, выберите платформы и нажмите «В эфир» — меньше минуты до первого стрима." : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Connect a camera, pick platforms and tap “Go live” — under a minute to your first stream." } } } },
-    "Стрим с камеры DJI (Osmo Pocket 3, Action) или камеры iPhone на Twitch, YouTube, VK Видео и любой RTMP-сервер." : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stream from a DJI camera (Osmo Pocket 3, Action) or the iPhone camera to Twitch, YouTube, VK Video and any RTMP server." } } } },
-    "Мультистрим: одно кодирование — до трёх платформ одновременно, с автопереподключением упавшего потока." : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Multistream: encode once, publish to up to three platforms at once, with automatic reconnection." } } } },
-    "Stream key хранятся только в Keychain и никогда не пишутся в логи." : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stream keys live in the Keychain only and are never written to logs." } } } },
-    "iOS не разрешает камере работать в фоне: держите приложение открытым во время эфира." : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "iOS does not allow camera use in the background: keep the app open while live." } } } },
-    "Разрешения" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Permissions" } } } },
-    "Камера" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Camera" } } } },
-    "Микрофон" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Microphone" } } } },
-    "Bluetooth (камера DJI)" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Bluetooth (DJI camera)" } } } },
-    "Локальная сеть" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Local Network" } } } },
-    "Запросится при подключении камеры по Wi-Fi" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Requested when connecting over Wi-Fi" } } } },
-    "Разрешено" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Allowed" } } } },
-    "Запрещено" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Denied" } } } },
-    "Разрешить" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow" } } } },
-    "Начать" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Get Started" } } } },
-    "Источник видео" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Video Source" } } } },
-    "Назначения" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Destinations" } } } },
-    "Качество" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quality" } } } },
-    "Аудио" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Audio" } } } },
-    "В эфир" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Go Live" } } } },
-    "Эфир уже идёт" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Already Live" } } } },
-    "Настройки" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Settings" } } } },
-    "Начать трансляцию?" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Start broadcasting?" } } } },
-    "Камера DJI найдётся по Bluetooth в начале эфира" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A DJI camera will be discovered over Bluetooth when the stream starts" } } } },
-    "Встроенная камера iPhone" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Built-in iPhone camera" } } } },
-    "Синтетическая картинка для проверки RTMP" : { "localizations" : { "en" : { "stringUnit" : { "state": "translated", "value" : "Synthetic picture for RTMP testing" } } } },
-    "Во время эфира держите приложение открытым — iOS останавливает камеру и кодер в фоне." : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep the app open while live — iOS pauses the camera and encoder in the background." } } } },
-    "Эфир" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Live" } } } },
-    "Остановить эфир?" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stop the broadcast?" } } } },
-    "Остановить" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stop" } } } },
-    "Отмена" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancel" } } } },
-    "Понятно" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "OK" } } } },
-    "Ошибка" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Error" } } } },
-    "Пауза" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Pause" } } } },
-    "Возобновить" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Resume" } } } },
-    "Стоп" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stop" } } } },
-    "Со звуком" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sound on" } } } },
-    "Без звука" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Muted" } } } },
-    "Сохранить" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Save" } } } },
-    "Готово" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } } } }
+  "sourceLanguage": "ru",
+  "strings": {
+    "LIVE": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LIVE"
+          }
+        }
+      }
+    },
+    "DJI Live Bridge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DJI Live Bridge"
+          }
+        }
+      }
+    },
+    "Прямые эфиры с DJI по всему интернету": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live streams from DJI, everywhere"
+          }
+        }
+      }
+    },
+    "Подключите камеру, выберите платформы и нажмите «В эфир» — меньше минуты до первого стрима.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect a camera, pick platforms and tap “Go live” — under a minute to your first stream."
+          }
+        }
+      }
+    },
+    "Стрим с камеры DJI (Osmo Pocket 3, Action) или камеры iPhone на Twitch, YouTube, VK Видео и любой RTMP-сервер.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream from a DJI camera (Osmo Pocket 3, Action) or the iPhone camera to Twitch, YouTube, VK Video and any RTMP server."
+          }
+        }
+      }
+    },
+    "Мультистрим: одно кодирование — до трёх платформ одновременно, с автопереподключением упавшего потока.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multistream: encode once, publish to up to three platforms at once, with automatic reconnection."
+          }
+        }
+      }
+    },
+    "Stream key хранятся только в Keychain и никогда не пишутся в логи.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream keys live in the Keychain only and are never written to logs."
+          }
+        }
+      }
+    },
+    "iOS не разрешает камере работать в фоне: держите приложение открытым во время эфира.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS does not allow camera use in the background: keep the app open while live."
+          }
+        }
+      }
+    },
+    "Разрешения": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissions"
+          }
+        }
+      }
+    },
+    "Камера": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera"
+          }
+        }
+      }
+    },
+    "Микрофон": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone"
+          }
+        }
+      }
+    },
+    "Bluetooth (камера DJI)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth (DJI camera)"
+          }
+        }
+      }
+    },
+    "Локальная сеть": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local Network"
+          }
+        }
+      }
+    },
+    "Запросится при подключении камеры по Wi-Fi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requested when connecting over Wi-Fi"
+          }
+        }
+      }
+    },
+    "Разрешено": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed"
+          }
+        }
+      }
+    },
+    "Запрещено": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denied"
+          }
+        }
+      }
+    },
+    "Разрешить": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow"
+          }
+        }
+      }
+    },
+    "Начать": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Started"
+          }
+        }
+      }
+    },
+    "Источник видео": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video Source"
+          }
+        }
+      }
+    },
+    "Назначения": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destinations"
+          }
+        }
+      }
+    },
+    "Качество": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality"
+          }
+        }
+      }
+    },
+    "Аудио": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio"
+          }
+        }
+      }
+    },
+    "В эфир": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go Live"
+          }
+        }
+      }
+    },
+    "Эфир уже идёт": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already Live"
+          }
+        }
+      }
+    },
+    "Настройки": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings"
+          }
+        }
+      }
+    },
+    "Начать трансляцию?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start broadcasting?"
+          }
+        }
+      }
+    },
+    "Камера DJI найдётся по Bluetooth в начале эфира": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A DJI camera will be discovered over Bluetooth when the stream starts"
+          }
+        }
+      }
+    },
+    "Встроенная камера iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built-in iPhone camera"
+          }
+        }
+      }
+    },
+    "Синтетическая картинка для проверки RTMP": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synthetic picture for RTMP testing"
+          }
+        }
+      }
+    },
+    "Во время эфира держите приложение открытым — iOS останавливает камеру и кодер в фоне.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the app open while live — iOS pauses the camera and encoder in the background."
+          }
+        }
+      }
+    },
+    "Эфир": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        }
+      }
+    },
+    "Остановить эфир?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop the broadcast?"
+          }
+        }
+      }
+    },
+    "Остановить": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "Отмена": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Понятно": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Ошибка": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
+          }
+        }
+      }
+    },
+    "Пауза": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        }
+      }
+    },
+    "Возобновить": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume"
+          }
+        }
+      }
+    },
+    "Стоп": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "Со звуком": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound on"
+          }
+        }
+      }
+    },
+    "Без звука": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muted"
+          }
+        }
+      }
+    },
+    "Сохранить": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "Готово": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "Единый чат": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unified Chat"
+          }
+        }
+      }
+    },
+    "Единый чат и озвучка": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unified Chat & Voice"
+          }
+        }
+      }
+    },
+    "Озвучка": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice"
+          }
+        }
+      }
+    },
+    "Оверлей": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overlay"
+          }
+        }
+      }
+    },
+    "Озвучка включена": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice on"
+          }
+        }
+      }
+    },
+    "Озвучка выключена": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice off"
+          }
+        }
+      }
+    },
+    "Озвучка сообщений голосом": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read chat messages aloud"
+          }
+        }
+      }
+    },
+    "Пропустить": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip"
+          }
+        }
+      }
+    },
+    "Сообщение во все чаты…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message to all chats…"
+          }
+        }
+      }
+    },
+    "Сообщений пока нет — чат подключится к эфиру на выбранных площадках.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No messages yet — chat will connect to your platforms when you go live."
+          }
+        }
+      }
+    },
+    "Нет сообщений этой площадки.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No messages from this platform."
+          }
+        }
+      }
+    },
+    "Показаны только сообщения:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing only messages from:"
+          }
+        }
+      }
+    },
+    "Чаты площадок появятся после старта эфира. Настройте канал/токены в назначениях.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platform chats will appear after you go live. Configure channel/tokens in destinations."
+          }
+        }
+      }
+    },
+    "Демо-сообщения чата (проверка)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo chat messages (test)"
+          }
+        }
+      }
+    },
+    "Отправить тестовое сообщение": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a test message"
+          }
+        }
+      }
+    },
+    "Объявлять имя автора": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Announce sender name"
+          }
+        }
+      }
+    },
+    "Озвучивать только во время эфира": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only speak while live"
+          }
+        }
+      }
+    },
+    "Пропускать команды (!…)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip commands (!…)"
+          }
+        }
+      }
+    },
+    "Оверлей чата на превью": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat overlay on preview"
+          }
+        }
+      }
+    },
+    "Демо-сообщения чата": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo chat messages"
+          }
+        }
+      }
+    },
+    "Голос": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice"
+          }
+        }
+      }
+    },
+    "Авто": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        }
+      }
+    },
+    "Женский": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Female"
+          }
+        }
+      }
+    },
+    "Мужской": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Male"
+          }
+        }
+      }
+    },
+    "Скорость речи": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech rate"
+          }
+        }
+      }
+    },
+    "Проверить озвучку": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test voice"
+          }
+        }
+      }
+    },
+    "Единый чат этой площадки": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unified chat for this platform"
+          }
+        }
+      }
+    },
+    "Показывать в едином чате": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in unified chat"
+          }
+        }
+      }
+    },
+    "Канал Twitch (логин)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twitch channel (login)"
+          }
+        }
+      }
+    },
+    "Live Chat ID (необязательно)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Chat ID (optional)"
+          }
+        }
+      }
+    },
+    "Канал VK Видео Live (ник или ссылка)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VK Video Live channel (nick or link)"
+          }
+        }
+      }
+    }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

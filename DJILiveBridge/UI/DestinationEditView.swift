@@ -82,6 +82,36 @@ struct DestinationEditView: View {
                 .disabled(isChecking)
             }
 
+            Section("Единый чат этой площадки") {
+                Toggle("Показывать в едином чате", isOn: $working.chatEnabled)
+                if working.chatEnabled {
+                    TextField(working.platform.chatChannelFieldTitle, text: chatFieldBinding)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Text(working.platform.chatChannelPlaceholder)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                    switch working.platform {
+                    case .twitch:
+                        Text("Чат читается по IRC. Если указать логин и войти через OAuth выше, из приложения можно будет и писать в чат.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    case .youtube:
+                        Text("Live Chat ID определяется автоматически после OAuth и при активном эфире. Отправка сообщений — после авторизации.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    case .vk:
+                        Text("Читается анонимно с api.live.vkvideo.ru (без токена). Отправка из приложения недоступна — только чтение.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    case .custom:
+                        Text("URL сервера, отдающего GET JSON вида [{\"id\":..,\"author\":..,\"text\":..}].")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+
             if working.platform.supportsOAuth {
                 Section("Автоматический ввод ключа") {
                     Button {
@@ -133,6 +163,18 @@ struct DestinationEditView: View {
     }
 
     // MARK: Логика
+
+    /// Поле идентификатора чата редактирует нужную модели поля по платформе.
+    private var chatFieldBinding: Binding<String> {
+        switch working.platform {
+        case .youtube:
+            return $working.youTubeLiveChatID
+        case .custom:
+            return $working.customChatURLString
+        case .twitch, .vk:
+            return $working.chatChannel
+        }
+    }
 
     private func applyPlatformDefault(_ platform: Platform) {
         let current = working.baseURLString.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -200,13 +242,22 @@ struct DestinationEditView: View {
                 switch platform {
                 case .twitch:
                     let tokens = try await PlatformService.exchangeTwitchCode(code)
+                    // Токен → в Keychain: нужен единому чату (чтение/отправка) и обновлению после истечения.
+                    PlatformService.saveOAuthTokens(tokens, platform: .twitch, destinationID: working.id)
+                    if let user = try? await PlatformService.fetchTwitchUser(accessToken: tokens.accessToken) {
+                        working.chatChannel = user.login
+                    }
                     keyText = try await PlatformService.fetchTwitchStreamKey(accessToken: tokens.accessToken)
                     message = "Stream key Twitch получен. Нажмите «Сохранить»."
                 case .youtube:
                     let tokens = try await PlatformService.exchangeGoogleCode(code)
+                    PlatformService.saveOAuthTokens(tokens, platform: .youtube, destinationID: working.id)
                     let ingest = try await PlatformService.fetchYouTubeIngest(accessToken: tokens.accessToken)
                     working.baseURLString = ingest.baseURL
                     keyText = ingest.streamKey
+                    if let chatID = try? await PlatformService.fetchYouTubeLiveChatID(accessToken: tokens.accessToken) {
+                        working.youTubeLiveChatID = chatID
+                    }
                     message = "Параметры YouTube получены. Нажмите «Сохранить»."
                 case .vk, .custom:
                     break

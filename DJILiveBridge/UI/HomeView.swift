@@ -6,6 +6,7 @@ private struct LiveRoute: Hashable {}
 struct HomeView: View {
     @EnvironmentObject private var store: DestinationStore
     @EnvironmentObject private var session: StreamSession
+    @EnvironmentObject private var chatCenter: UnifiedChatCenter
 
     @AppStorage("cameraSource") private var cameraSourceRaw = StreamSession.CameraSource.mock.rawValue
     @AppStorage("audioSource") private var audioSourceRaw = StreamSession.AudioSource.microphone.rawValue
@@ -38,6 +39,7 @@ struct HomeView: View {
                     destinationsSection
                     qualitySection
                     audioSection
+                    chatVoiceSection
                     ForegroundWarningBanner()
                     goLiveButton
                 }
@@ -299,6 +301,34 @@ struct HomeView: View {
         .cornerRadius(12)
     }
 
+    private var chatVoiceSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Единый чат и озвучка").font(.headline)
+            Toggle("Озвучка сообщений голосом", isOn: Binding(
+                get: { chatCenter.settings.voiceEnabled },
+                set: { chatCenter.setVoiceEnabled($0) }
+            ))
+            .font(.subheadline)
+            Toggle("Демо-сообщения чата (проверка)", isOn: $chatCenter.settings.demoEnabled)
+                .font(.subheadline)
+            Text("Чат всех площадок (Twitch, YouTube, VK) соберётся в одну ленту на экране эфира. Новые сообщения при включённой озвучке произносятся голосом на iPhone.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+            if chatCenter.settings.demoEnabled {
+                Button {
+                    chatCenter.injectDemoMessage()
+                } label: {
+                    Label("Отправить тестовое сообщение", systemImage: "bubble.left.and.bubble.right")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(12)
+    }
+
     private var goLiveButton: some View {
         Button {
             showStartConfirmation = true
@@ -364,6 +394,9 @@ struct HomeView: View {
             destinations: resolved)
         session.start(config: config)
         if session.errorMessage == nil {
+            // Единый чат всех площадок стартует вместе с эфиром.
+            chatCenter.isStreaming = true
+            chatCenter.start(destinations: resolved.map(\.destination))
             navigationPath.append(LiveRoute())
         }
     }

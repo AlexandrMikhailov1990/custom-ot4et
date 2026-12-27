@@ -43,6 +43,8 @@ final class StreamSession: ObservableObject {
     @Published private(set) var currentVideoBitrateBps: Int = 0
     @Published private(set) var warningText: String?
     @Published var errorMessage: String?
+    /// Назначения текущего эфира (единый чат стартует именно по ним).
+    @Published private(set) var activeDestinations: [StreamDestination] = []
 
     /// Превью для источников без AVCaptureVideoPreviewLayer (DJI/Mock), ~10 fps.
     @Published private(set) var previewImage: CGImage?
@@ -92,6 +94,7 @@ final class StreamSession: ObservableObject {
         errorMessage = nil
         activeConfig = config
         audioSource = config.audioSource
+        activeDestinations = config.destinations.map(\.destination)
         destinationsByID = Dictionary(uniqueKeysWithValues: config.destinations.map { ($0.destination.id, $0.destination) })
 
         do {
@@ -150,6 +153,7 @@ final class StreamSession: ObservableObject {
 
         isLive = false
         isStarting = false
+        activeDestinations = []
         elapsed = 0
         measuredEgressBps = 0
         currentVideoBitrateBps = 0

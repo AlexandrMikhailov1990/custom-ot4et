@@ -52,6 +52,25 @@ enum Platform: String, CaseIterable, Identifiable, Codable, Hashable {
         case .vk, .custom: return false // VK не публикует публичный API выдачи RTMP-ключа
         }
     }
+
+    /// Подпись поля идентификатора чата в редакторе назначения.
+    var chatChannelFieldTitle: String {
+        switch self {
+        case .twitch: return "Канал Twitch (логин)"
+        case .youtube: return "Live Chat ID (необязательно)"
+        case .vk: return "Канал VK Видео Live (ник или ссылка)"
+        case .custom: return "URL JSON-чата (polling, необязательно)"
+        }
+    }
+
+    var chatChannelPlaceholder: String {
+        switch self {
+        case .twitch: return "streamer_login"
+        case .youtube: return "определится автоматически"
+        case .vk: return "live.vkvideo.ru/ник_канала"
+        case .custom: return "https://server/chat/messages"
+        }
+    }
 }
 
 // MARK: - Пресеты качества (F-06)
@@ -146,7 +165,7 @@ enum DestinationError: LocalizedError {
 
 /// Метаданные назначения. Stream key здесь НЕ хранится — только в Keychain
 /// (ключ: `id.uuidString`), см. KeychainService (F-04, 5.3).
-struct StreamDestination: Identifiable, Equatable, Codable {
+struct StreamDestination: Identifiable, Equatable, Codable, Hashable {
     let id: UUID
     var name: String
     var platform: Platform
@@ -156,14 +175,51 @@ struct StreamDestination: Identifiable, Equatable, Codable {
     /// Отправлять ли аудио на это назначение (F-09).
     var audioEnabled: Bool
 
+    // MARK: Единый чат (F-14, расширено по запросу: все площадки в одну ленту)
+
+    /// Включён ли чат этого назначения в едином чате.
+    var chatEnabled: Bool
+    /// Идентификатор чата: Twitch — логин канала; VK — ник/ссылка канала VK Видео Live.
+    var chatChannel: String
+    /// YouTube: liveChatId (обычно находится автоматически после OAuth, поле — ручной оверрайд).
+    var youTubeLiveChatID: String
+    /// Произвольный сервер (custom/Restream): URL JSON-эндпоинта чата для polling.
+    var customChatURLString: String
+
     init(id: UUID = UUID(), name: String, platform: Platform, baseURLString: String,
-         isEnabled: Bool = true, audioEnabled: Bool = true) {
+         isEnabled: Bool = true, audioEnabled: Bool = true,
+         chatEnabled: Bool = true, chatChannel: String = "",
+         youTubeLiveChatID: String = "", customChatURLString: String = "") {
         self.id = id
         self.name = name
         self.platform = platform
         self.baseURLString = baseURLString
         self.isEnabled = isEnabled
         self.audioEnabled = audioEnabled
+        self.chatEnabled = chatEnabled
+        self.chatChannel = chatChannel
+        self.youTubeLiveChatID = youTubeLiveChatID
+        self.customChatURLString = customChatURLString
+    }
+
+    /// Обратная совместимость: назначения, сохранённые до поля чата, декодируются с дефолтами.
+    private enum CodingKeys: String, CodingKey {
+        case id, name, platform, baseURLString, isEnabled, audioEnabled
+        case chatEnabled, chatChannel, youTubeLiveChatID, customChatURLString
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        platform = try container.decode(Platform.self, forKey: .platform)
+        baseURLString = try container.decode(String.self, forKey: .baseURLString)
+        isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        audioEnabled = try container.decodeIfPresent(Bool.self, forKey: .audioEnabled) ?? true
+        chatEnabled = try container.decodeIfPresent(Bool.self, forKey: .chatEnabled) ?? true
+        chatChannel = try container.decodeIfPresent(String.self, forKey: .chatChannel) ?? ""
+        youTubeLiveChatID = try container.decodeIfPresent(String.self, forKey: .youTubeLiveChatID) ?? ""
+        customChatURLString = try container.decodeIfPresent(String.self, forKey: .customChatURLString) ?? ""
     }
 
     /// Лимит одновременных эфиров (F-04).

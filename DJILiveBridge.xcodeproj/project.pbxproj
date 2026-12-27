@@ -15,14 +15,19 @@
 		F7B0D6EE8178EF4412608748 /* AdaptiveBitrateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14EB51F0ACBC8EE3DC05FB91 /* AdaptiveBitrateController.swift */; };
 		90FAA66EB5D5EDBD93745FF3 /* AppLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC336641F2887AAA33BECC2B /* AppLogger.swift */; };
 		FCA494E4C973681CBCD666B1 /* Backoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7CFE3F66A6A42429AD0C353 /* Backoff.swift */; };
+		12A335FE88E4B1D2BCDC5905 /* ChatSpeechAnnouncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73D3630A59429C06D0D52081 /* ChatSpeechAnnouncer.swift */; };
 		CE7C297077933F5C0ECCFF6D /* DestinationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4210BCF8FCE79E08029F573D /* DestinationStore.swift */; };
 		AA80A754B4AECA56C094ED29 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A178D37DFC9E4844F38CD64D /* KeychainService.swift */; };
+		AEF988A4585840002375AB8C /* UnifiedChatCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8429DFF5C8427A40A5106315 /* UnifiedChatCenter.swift */; };
 		6291050DE37D0E4E6C77357B /* DJILiveBridgeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15EE50852729FEA73590F99C /* DJILiveBridgeApp.swift */; };
 		A325E289F24DF19C341DCDF9 /* AudioEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B72076181960F31424948259 /* AudioEncoder.swift */; };
 		F87E201C17550A9DD904B9C2 /* FLVMuxer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF337FF55FF0034BAA2DBBCA /* FLVMuxer.swift */; };
 		1042A3B34A8F278DA8F18022 /* VideoEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3C5EF3B0F467F7E931F4DD6 /* VideoEncoder.swift */; };
+		1A3498EA716C83032AD6E99E /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44CCA2FE1E1EA36A572F35CC /* ChatModels.swift */; };
 		6AA7FA6B5ADC201C28A57F69 /* StreamModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8210FB22025FD6545BC11EA /* StreamModels.swift */; };
 		4094656976A89C3833AC6ED5 /* PlatformService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DCEDB18ADAF1F1F89248544 /* PlatformService.swift */; };
+		5F88617340C45E2E8B796A24 /* PollingChatProviders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EC8FE7C79ADB3BDBFCA4543 /* PollingChatProviders.swift */; };
+		3F2A864498A3E92CFCE30A54 /* TwitchChatProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1D69D8A06478401A857F50D /* TwitchChatProvider.swift */; };
 		96E392ACD00299A724050929 /* RTMPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C27EAFB383445743D003536 /* RTMPClient.swift */; };
 		665BC7019DE7B7778AE22115 /* StreamSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6C2D52CA333CAFE0B35AB55 /* StreamSession.swift */; };
 		D716DB46ADD48C342C0E6CB5 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80E7A55F1782E327E1D15C23 /* Components.swift */; };
@@ -31,6 +36,8 @@
 		CBA247946472C8B73679E745 /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D1AE5BF24A034218CA30D85 /* LiveView.swift */; };
 		07C2ED6CF62BC5437342EA9D /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F6970B7A2DFF8DA26E5D59 /* OnboardingView.swift */; };
 		23AEC2164E28F2A7D8BECF93 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FEF91DF75A9D9E5349C2893 /* SettingsView.swift */; };
+		FE47A4651F75853234E14ABA /* UnifiedChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B71A73768306AC1D758F12 /* UnifiedChatView.swift */; };
+		6FAB3A7CBD777DE8E99C6710 /* ChatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E841A122986231D823E2608D /* ChatTests.swift */; };
 		708E6F8BF26417AA4D1F3D7C /* DJILiveBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48B55A5232F3FFB484F443E0 /* DJILiveBridgeTests.swift */; };
 		057308A829F84B2B139D6264 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 829A75429A41187D66F99CD3 /* AVFoundation.framework */; };
 		C1F8DB07E670ACF9926B8B4D /* VideoToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F87818BC36BBBD965BB21572 /* VideoToolbox.framework */; };
@@ -68,14 +75,19 @@
 		14EB51F0ACBC8EE3DC05FB91 /* AdaptiveBitrateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AdaptiveBitrateController.swift"; path = "AdaptiveBitrateController.swift"; sourceTree = "<group>"; };
 		CC336641F2887AAA33BECC2B /* AppLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppLogger.swift"; path = "AppLogger.swift"; sourceTree = "<group>"; };
 		B7CFE3F66A6A42429AD0C353 /* Backoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Backoff.swift"; path = "Backoff.swift"; sourceTree = "<group>"; };
+		73D3630A59429C06D0D52081 /* ChatSpeechAnnouncer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatSpeechAnnouncer.swift"; path = "ChatSpeechAnnouncer.swift"; sourceTree = "<group>"; };
 		4210BCF8FCE79E08029F573D /* DestinationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DestinationStore.swift"; path = "DestinationStore.swift"; sourceTree = "<group>"; };
 		A178D37DFC9E4844F38CD64D /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KeychainService.swift"; path = "KeychainService.swift"; sourceTree = "<group>"; };
+		8429DFF5C8427A40A5106315 /* UnifiedChatCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "UnifiedChatCenter.swift"; path = "UnifiedChatCenter.swift"; sourceTree = "<group>"; };
 		15EE50852729FEA73590F99C /* DJILiveBridgeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DJILiveBridgeApp.swift"; path = "DJILiveBridgeApp.swift"; sourceTree = "<group>"; };
 		B72076181960F31424948259 /* AudioEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AudioEncoder.swift"; path = "AudioEncoder.swift"; sourceTree = "<group>"; };
 		BF337FF55FF0034BAA2DBBCA /* FLVMuxer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FLVMuxer.swift"; path = "FLVMuxer.swift"; sourceTree = "<group>"; };
 		A3C5EF3B0F467F7E931F4DD6 /* VideoEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VideoEncoder.swift"; path = "VideoEncoder.swift"; sourceTree = "<group>"; };
+		44CCA2FE1E1EA36A572F35CC /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatModels.swift"; path = "ChatModels.swift"; sourceTree = "<group>"; };
 		B8210FB22025FD6545BC11EA /* StreamModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StreamModels.swift"; path = "StreamModels.swift"; sourceTree = "<group>"; };
 		2DCEDB18ADAF1F1F89248544 /* PlatformService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlatformService.swift"; path = "PlatformService.swift"; sourceTree = "<group>"; };
+		7EC8FE7C79ADB3BDBFCA4543 /* PollingChatProviders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PollingChatProviders.swift"; path = "PollingChatProviders.swift"; sourceTree = "<group>"; };
+		F1D69D8A06478401A857F50D /* TwitchChatProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TwitchChatProvider.swift"; path = "TwitchChatProvider.swift"; sourceTree = "<group>"; };
 		19B49C98E9B43F1B3BE7781D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		F15635650CB298705A4869FB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "Info.plist"; sourceTree = "<group>"; };
 		9C35720F694B86080012BE75 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = "Localizable.xcstrings"; path = "Localizable.xcstrings"; sourceTree = "<group>"; };
@@ -87,6 +99,8 @@
 		1D1AE5BF24A034218CA30D85 /* LiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiveView.swift"; path = "LiveView.swift"; sourceTree = "<group>"; };
 		82F6970B7A2DFF8DA26E5D59 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OnboardingView.swift"; path = "OnboardingView.swift"; sourceTree = "<group>"; };
 		8FEF91DF75A9D9E5349C2893 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "SettingsView.swift"; sourceTree = "<group>"; };
+		25B71A73768306AC1D758F12 /* UnifiedChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "UnifiedChatView.swift"; path = "UnifiedChatView.swift"; sourceTree = "<group>"; };
+		E841A122986231D823E2608D /* ChatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatTests.swift"; path = "ChatTests.swift"; sourceTree = "<group>"; };
 		48B55A5232F3FFB484F443E0 /* DJILiveBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DJILiveBridgeTests.swift"; path = "DJILiveBridgeTests.swift"; sourceTree = "<group>"; };
 		829A75429A41187D66F99CD3 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		F87818BC36BBBD965BB21572 /* VideoToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = VideoToolbox.framework; path = System/Library/Frameworks/VideoToolbox.framework; sourceTree = SDKROOT; };
@@ -158,6 +172,7 @@
 		FAE336316F70377F91627024 = {
 			isa = PBXGroup;
 			children = (
+				44CCA2FE1E1EA36A572F35CC,
 				B8210FB22025FD6545BC11EA,
 			);
 			name = "Models";
@@ -171,8 +186,10 @@
 				14EB51F0ACBC8EE3DC05FB91,
 				CC336641F2887AAA33BECC2B,
 				B7CFE3F66A6A42429AD0C353,
+				73D3630A59429C06D0D52081,
 				4210BCF8FCE79E08029F573D,
 				A178D37DFC9E4844F38CD64D,
+				8429DFF5C8427A40A5106315,
 			);
 			name = "Core";
 			path = "Core";
@@ -215,6 +232,8 @@
 			isa = PBXGroup;
 			children = (
 				2DCEDB18ADAF1F1F89248544,
+				7EC8FE7C79ADB3BDBFCA4543,
+				F1D69D8A06478401A857F50D,
 			);
 			name = "Platforms";
 			path = "Platforms";
@@ -229,6 +248,7 @@
 				1D1AE5BF24A034218CA30D85,
 				82F6970B7A2DFF8DA26E5D59,
 				8FEF91DF75A9D9E5349C2893,
+				25B71A73768306AC1D758F12,
 			);
 			name = "UI";
 			path = "UI";
@@ -248,6 +268,7 @@
 		24332FB9225D8A43608150CA = {
 			isa = PBXGroup;
 			children = (
+				E841A122986231D823E2608D,
 				48B55A5232F3FFB484F443E0,
 			);
 			name = "DJILiveBridgeTests";
@@ -321,14 +342,19 @@
 				F7B0D6EE8178EF4412608748 /* AdaptiveBitrateController.swift in Sources */,
 				90FAA66EB5D5EDBD93745FF3 /* AppLogger.swift in Sources */,
 				FCA494E4C973681CBCD666B1 /* Backoff.swift in Sources */,
+				12A335FE88E4B1D2BCDC5905 /* ChatSpeechAnnouncer.swift in Sources */,
 				CE7C297077933F5C0ECCFF6D /* DestinationStore.swift in Sources */,
 				AA80A754B4AECA56C094ED29 /* KeychainService.swift in Sources */,
+				AEF988A4585840002375AB8C /* UnifiedChatCenter.swift in Sources */,
 				6291050DE37D0E4E6C77357B /* DJILiveBridgeApp.swift in Sources */,
 				A325E289F24DF19C341DCDF9 /* AudioEncoder.swift in Sources */,
 				F87E201C17550A9DD904B9C2 /* FLVMuxer.swift in Sources */,
 				1042A3B34A8F278DA8F18022 /* VideoEncoder.swift in Sources */,
+				1A3498EA716C83032AD6E99E /* ChatModels.swift in Sources */,
 				6AA7FA6B5ADC201C28A57F69 /* StreamModels.swift in Sources */,
 				4094656976A89C3833AC6ED5 /* PlatformService.swift in Sources */,
+				5F88617340C45E2E8B796A24 /* PollingChatProviders.swift in Sources */,
+				3F2A864498A3E92CFCE30A54 /* TwitchChatProvider.swift in Sources */,
 				96E392ACD00299A724050929 /* RTMPClient.swift in Sources */,
 				665BC7019DE7B7778AE22115 /* StreamSession.swift in Sources */,
 				D716DB46ADD48C342C0E6CB5 /* Components.swift in Sources */,
@@ -337,9 +363,11 @@
 				CBA247946472C8B73679E745 /* LiveView.swift in Sources */,
 				07C2ED6CF62BC5437342EA9D /* OnboardingView.swift in Sources */,
 				23AEC2164E28F2A7D8BECF93 /* SettingsView.swift in Sources */,
+				FE47A4651F75853234E14ABA /* UnifiedChatView.swift in Sources */,
 			); runOnlyForDeploymentPostprocessing = 0; };
 		D3B6D4B6799995BE6A7BCB75 /* Sources */ = {
 			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				6FAB3A7CBD777DE8E99C6710 /* ChatTests.swift in Sources */,
 				708E6F8BF26417AA4D1F3D7C /* DJILiveBridgeTests.swift in Sources */,
 			); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */

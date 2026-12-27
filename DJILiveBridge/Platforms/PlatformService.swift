@@ -58,7 +58,8 @@ enum PlatformService {
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "client_id", value: clientID),
             URLQueryItem(name: "redirect_uri", value: redirectURI),
-            URLQueryItem(name: "scope", value: "channel:read:stream_key user:read:email"),
+            // chat:read/chat:edit нужны единому чату: читать и отправлять сообщения в Twitch-чат
+            URLQueryItem(name: "scope", value: "channel:read:stream_key user:read:email user:read:chat chat:read chat:edit"),
             URLQueryItem(name: "state", value: state),
         ]
         return components.url!
@@ -71,7 +72,8 @@ enum PlatformService {
             URLQueryItem(name: "client_id", value: clientID),
             URLQueryItem(name: "redirect_uri", value: redirectURI),
             URLQueryItem(name: "response_type", value: "code"),
-            URLQueryItem(name: "scope", value: "https://www.googleapis.com/auth/youtube.live https://www.googleapis.com/auth/youtube.readonly"),
+            // youtube.force-ssl additionally allows liveChat messages insert (нужен для отправки из единого чата)
+            URLQueryItem(name: "scope", value: "https://www.googleapis.com/auth/youtube.live https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl"),
             URLQueryItem(name: "access_type", value: "offline"),
             URLQueryItem(name: "prompt", value: "consent"),
             URLQueryItem(name: "state", value: state),
@@ -85,6 +87,10 @@ enum PlatformService {
         let accessToken: String
         let refreshToken: String?
         let expiresIn: Int?
+        /// Момент истечения access token (если площадка отдала expires_in).
+        var expiresAt: Date? {
+            expiresIn.map { Date().addingTimeInterval(TimeInterval($0)) }
+        }
     }
 
     static func exchangeTwitchCode(_ code: String) async throws -> OAuthTokens {
@@ -113,6 +119,88 @@ enum PlatformService {
         ]
         let json = try await postForm(url: "https://oauth2.googleapis.com/token", form: form, platform: "YouTube")
         return parseTokens(json, platform: "YouTube")
+    }
+
+    static func refreshTwitchAccessToken(refreshToken: String) async throws -> OAuthTokens {
+        guard let clientID = twitchClientID else { throw PlatformError.missingClientID(platform: "Twitch") }
+        guard let secret = twitchClientSecret else { throw PlatformError.missingClientSecret(platform: "Twitch") }
+        let form: [String: String] = [
+            "client_id": clientID,
+            "client_secret": secret,
+            "grant_type": "refresh_token",
+            "refresh_token": refreshToken,
+        ]
+        let json = try await postForm(url: "https://id.twitch.tv/oauth2/token", form: form, platform: "Twitch")
+        return parseTokens(json, platform: "Twitch")
+    }
+
+    static func refreshGoogleAccessToken(refreshToken: String) async throws -> OAuthTokens {
+        guard let clientID = googleClientID else { throw PlatformError.missingClientID(platform: "YouTube") }
+        guard let secret = googleClientSecret else { throw PlatformError.missingClientSecret(platform: "YouTube") }
+        let form: [String: String] = [
+            "client_id": clientID,
+            "client_secret": secret,
+            "grant_type": "refresh_token",
+            "refresh_token": refreshToken,
+        ]
+        let json = try await postForm(url: "https://oauth2.googleapis.com/token", form: form, platform: "YouTube")
+        return parseTokens(json, platform: "YouTube")
+    }
+
+    // MARK: Хранение OAuth-токенов в Keychain (нужны провайдерам единого чата)
+
+    /// Аккаунты: oauth.<platform>.<destinationUUID>.access / .refresh / .expires
+    static func saveOAuthTokens(_ tokens: OAuthTokens, platform: Platform, destinationID: UUID) {
+        let prefix = "oauth.\(platform.rawValue).\(destinationID.uuidString)"
+        let store = KeychainService.shared
+        try? store.save(tokens.accessToken, account: prefix + ".access")
+        if let refresh = tokens.refreshToken {
+            try? store.save(refresh, account: prefix + ".refresh")
+        }
+        if let expiresAt = tokens.expiresAt {
+            try? store.save(String(Int(expiresAt.timeIntervalSince1970)), account: prefix + ".expires")
+        }
+    }
+
+    static func loadOAuthAccessToken(platform: Platform, destinationID: UUID) -> String? {
+        KeychainService.shared.load(account: "oauth.\(platform.rawValue).\(destinationID.uuidString).access")
+    }
+
+    private static func loadOAuthRefreshToken(platform: Platform, destinationID: UUID) -> String? {
+        KeychainService.shared.load(account: "oauth.\(platform.rawValue).\(destinationID.uuidString).refresh")
+    }
+
+    private static func loadOAuthExpiry(platform: Platform, destinationID: UUID) -> Date? {
+        guard let raw = KeychainService.shared.load(account: "oauth.\(platform.rawValue).\(destinationID.uuidString).expires"),
+              let seconds = Double(raw) else { return nil }
+        return Date(timeIntervalSince1970: seconds)
+    }
+
+    /// Действующий access token: берёт сохранённый, если не истёк; иначе обновляет по refresh token.
+    static func validAccessToken(platform: Platform, destinationID: UUID, forceRefresh: Bool = false) async -> String? {
+        if !forceRefresh, let token = loadOAuthAccessToken(platform: platform, destinationID: destinationID) {
+            if let expiry = loadOAuthExpiry(platform: platform, destinationID: destinationID) {
+                if expiry.timeIntervalSince(Date()) > 60 { return token }
+            } else {
+                return token
+            }
+        }
+        guard let refresh = loadOAuthRefreshToken(platform: platform, destinationID: destinationID) else {
+            return loadOAuthAccessToken(platform: platform, destinationID: destinationID)
+        }
+        do {
+            let tokens: OAuthTokens
+            switch platform {
+            case .twitch: tokens = try await refreshTwitchAccessToken(refreshToken: refresh)
+            case .youtube: tokens = try await refreshGoogleAccessToken(refreshToken: refresh)
+            case .vk, .custom: return nil
+            }
+            saveOAuthTokens(tokens, platform: platform, destinationID: destinationID)
+            return tokens.accessToken
+        } catch {
+            AppLogger.shared.log("Не удалось обновить OAuth-токен \(platform.displayName): \(error.localizedDescription)", category: "oauth")
+            return nil
+        }
     }
 
     private static func parseTokens(_ json: [String: Any], platform: String) throws -> OAuthTokens {
@@ -146,6 +234,33 @@ enum PlatformService {
             throw PlatformError.malformedResponse(platform: "Twitch")
         }
         return streamKey
+    }
+
+    /// Twitch: профиль текущего пользователя (id, login) — login нужен единому чату как имя канала.
+    static func fetchTwitchUser(accessToken: String) async throws -> (id: String, login: String) {
+        guard let clientID = twitchClientID else { throw PlatformError.missingClientID(platform: "Twitch") }
+        let json = try await getJSON(
+            url: "https://api.twitch.tv/helix/users",
+            headers: ["Authorization": "Bearer \(accessToken)", "Client-Id": clientID],
+            platform: "Twitch")
+        guard let dataArray = json["data"] as? [[String: Any]],
+              let id = dataArray.first?["id"] as? String,
+              let login = dataArray.first?["login"] as? String else {
+            throw PlatformError.malformedResponse(platform: "Twitch")
+        }
+        return (id, login)
+    }
+
+    /// YouTube: liveChatId активного (или ближайшего) эфира канала:
+    /// GET liveBroadcasts?part=snippet,status&mine=true → snippet.liveChatId
+    static func fetchYouTubeLiveChatID(accessToken: String) async throws -> String? {
+        let json = try await getJSON(
+            url: "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=snippet,status&mine=true",
+            headers: ["Authorization": "Bearer \(accessToken)"],
+            platform: "YouTube")
+        guard let items = json["items"] as? [[String: Any]], !items.isEmpty else { return nil }
+        let chosen = items.first { (($0["status"] as? [String: Any])?["lifeCycleStatus"] as? String) == "live" } ?? items.first
+        return (chosen?["snippet"] as? [String: Any])?["liveChatId"] as? String
     }
 
     /// YouTube: GET liveStreams?part=snippet,contentDetails&mine=true
@@ -224,11 +339,48 @@ enum PlatformService {
         return try await perform(request, platform: platform)
     }
 
-    private static func getJSON(url: String, headers: [String: String], platform: String) async throws -> [String: Any] {
+    static func getJSON(url: String, headers: [String: String], platform: String) async throws -> [String: Any] {
         guard let url = URL(string: url) else { throw PlatformError.malformedResponse(platform: platform) }
         var request = URLRequest(url: url)
         for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
         return try await perform(request, platform: platform)
+    }
+
+    // MARK: Универсальные JSON-запросы для провайдеров чата (единый чат)
+
+    /// GET с любым JSON-ответом (объект или массив); не-2xx → PlatformError.http.
+    static func fetchJSONValue(url: URL, headers: [String: String] = [:], platform: String) async throws -> Any {
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw PlatformError.malformedResponse(platform: platform)
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            throw PlatformError.http(status: http.statusCode, platform: platform)
+        }
+        return try JSONSerialization.jsonObject(with: data, options: [])
+    }
+
+    /// POST JSON (отправка сообщений YouTube).
+    @discardableResult
+    static func postJSONValue(url: URL, headers: [String: String] = [:], bodyObject: Any, platform: String) async throws -> Any {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
+        request.httpBody = try JSONSerialization.data(withJSONObject: bodyObject, options: [])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw PlatformError.malformedResponse(platform: platform)
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            throw PlatformError.http(status: http.statusCode, platform: platform)
+        }
+        if data.isEmpty { return [String: Any]() }
+        return try JSONSerialization.jsonObject(with: data, options: [])
     }
 
     private static func perform(_ request: URLRequest, platform: String) async throws -> [String: Any] {
@@ -248,11 +400,8 @@ enum PlatformService {
 
 private extension String {
     func toFormEncoded() -> String {
-        addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? self
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return addingPercentEncoding(withAllowedCharacters: allowed) ?? self
     }
-}
-
-// postForm выше использует кортежи словаря; маленький адаптер для читаемости.
-private extension Dictionary where Key == String, Value == String {
-    var offset: Int { 0 } // не используется; см. реализацию в postForm
 }

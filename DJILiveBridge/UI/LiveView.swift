@@ -4,6 +4,7 @@ import SwiftUI
 struct LiveView: View {
     @EnvironmentObject private var store: DestinationStore
     @EnvironmentObject private var session: StreamSession
+    @EnvironmentObject private var chatCenter: UnifiedChatCenter
     @Environment(\.dismiss) private var dismiss
 
     @State private var showStopConfirmation = false
@@ -22,6 +23,7 @@ struct LiveView: View {
                     warningBanner(warning)
                 }
                 destinationsList
+                UnifiedChatPanel()
                 controls
                 ForegroundWarningBanner()
             }
@@ -29,8 +31,17 @@ struct LiveView: View {
         }
         .navigationTitle("Эфир")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            // Страховочный старт единого чата, если эфир уже идёт (например, возврат с главного экрана).
+            chatCenter.isStreaming = session.isLive
+            if session.isLive, !chatCenter.isRunning {
+                chatCenter.start(destinations: session.activeDestinations)
+            }
+        }
         .confirmationDialog("Остановить эфир?", isPresented: $showStopConfirmation, titleVisibility: .visible) {
             Button("Остановить", role: .destructive) {
+                chatCenter.isStreaming = false
+                chatCenter.stop()
                 session.stop()
                 dismiss()
             }
@@ -68,6 +79,7 @@ struct LiveView: View {
                 }
                 .foregroundColor(.white.opacity(0.8))
             }
+            ChatOverlayView()
             if anyPublishing {
                 VStack {
                     HStack {
