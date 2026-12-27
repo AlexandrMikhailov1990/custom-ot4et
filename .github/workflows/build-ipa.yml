@@ -37,6 +37,16 @@ jobs:
           xcodebuild -version
           swift --version
 
+      - name: Diagnose project files
+        if: always()
+        run: |
+          set +e
+          emit() { echo "::warning::$1"; }
+          ls -la DJILiveBridge.xcodeproj DJILiveBridge.xcodeproj/xcshareddata/xcschemes || true
+          plutil -lint DJILiveBridge.xcodeproj/project.pbxproj | while IFS= read -r l; do emit "plutil: $l"; done
+          python3 -c "import xml.etree.ElementTree as ET; ET.parse('DJILiveBridge.xcodeproj/xcshareddata/xcschemes/DJILiveBridge.xcscheme'); print('scheme XML OK')" 2>&1 | while IFS= read -r l; do emit "scheme: $l"; done
+          xcodebuild -list -project DJILiveBridge.xcodeproj 2>&1 | head -n 60 | while IFS= read -r l; do emit "xcodebuild-list: $l"; done
+
       - name: Build unsigned .app
         run: |
           set -uo pipefail
