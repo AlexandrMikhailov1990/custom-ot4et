@@ -262,7 +262,7 @@ final class RTMPClient {
         sendRawLocked(c2, completion: nil)
 
         phase = .connectSent
-        sendSetChunkSizeLocked(outboundChunkSize)
+        sendSetChunkSizeLocked(UInt32(outboundChunkSize))
         sendWindowAckSizeLocked(UInt32(2_500_000))
         sendConnectCommandLocked()
     }

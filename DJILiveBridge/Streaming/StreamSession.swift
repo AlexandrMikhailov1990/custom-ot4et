@@ -65,18 +65,18 @@ final class StreamSession: ObservableObject {
 
     private var bridge: CameraBridge?
     private var micCapture: MicCaptureService?
-    private var videoEncoder: VideoEncoder?
+    nonisolated(unsafe) private var videoEncoder: VideoEncoder?
     private var audioEncoder: AudioEncoder?
     private var clients: [UUID: RTMPClient] = [:]
     private var destinationsByID: [UUID: StreamDestination] = [:]
-    private var activeConfig: Config?
+    nonisolated(unsafe) private var activeConfig: Config?
     private var directMode = false
     /// Подавление превью‑кадров на время остановки (500‑мс дебаунс не нужен — флаг сбрасывается в stop()).
     private var suppressPreviewFrames = false
 
     private let sessionQueue = DispatchQueue(label: "stream.session", qos: .userInitiated)
-    private var lastVideoConfigTag: Data?
-    private var lastAudioConfigTag: Data?
+    nonisolated(unsafe) private var lastVideoConfigTag: Data?
+    nonisolated(unsafe) private var lastAudioConfigTag: Data?
     private var audioSource: AudioSource = .none
 
     // Аудио-микшер: буферы по источникам, на вход кодера — 48 кГц стерео.
@@ -90,7 +90,9 @@ final class StreamSession: ObservableObject {
     private var adaptive: AdaptiveBitrateController?
 
     private let previewContext = CIContext()
-    private var lastPreviewUptime: DispatchTime = .now()
+    nonisolated(unsafe) private var lastPreviewUptime: DispatchTime = .now()
+    /// Флаг «есть AVCaptureVideoPreviewLayer» для чтения с capture‑очереди без нарушения изоляции актора.
+    nonisolated(unsafe) private var previewLayerExists = false
 
     // MARK: Старт/стоп
 
@@ -112,6 +114,7 @@ final class StreamSession: ObservableObject {
             bridge.onVideoFrame = { [weak self] frame in self?.handleVideoFrame(frame) }
             bridge.onAudioFrame = { [weak self] frame in self?.handleCameraAudioFrame(frame) }
             previewLayer = bridge.previewLayer
+            previewLayerExists = bridge.previewLayer != nil
 
             // Гибридный путь (6.3): одна DJI-камера + одно назначение —
             // прямой RTMP с самой камеры по BLE-команде, без локального кодера.
@@ -150,6 +153,7 @@ final class StreamSession: ObservableObject {
         micCapture = nil
         bridge = nil
         previewLayer = nil
+        previewLayerExists = false
         previewImage = nil
         lastVideoConfigTag = nil
         lastAudioConfigTag = nil
@@ -324,8 +328,8 @@ final class StreamSession: ObservableObject {
                     if let tag = self.lastVideoConfigTag {
                         readyClient.sendTag(typeId: 9, payload: tag, timestampMs: 0)
                     }
-                    if destination.audioEnabled, let config = activeConfig, config.audioSource != .none,
-                       let tag = lastAudioConfigTag {
+                    if destination.audioEnabled, let config = self.activeConfig, config.audioSource != .none,
+                       let tag = self.lastAudioConfigTag {
                         readyClient.sendTag(typeId: 8, payload: tag, timestampMs: 0)
                     }
                     Task { @MainActor in self.beginLiveTimersIfNeeded() }
@@ -355,7 +359,7 @@ final class StreamSession: ObservableObject {
         let now = DispatchTime.now()
         guard now.uptimeNanoseconds - lastPreviewUptime.uptimeNanoseconds > 100_000_000 else { return }
         lastPreviewUptime = now
-        guard previewLayer == nil else { return }
+        guard !previewLayerExists else { return }
         let cgImage = previewContext.createCGImage(CIImage(cvPixelBuffer: pixelBuffer), from: CIImage(cvPixelBuffer: pixelBuffer).extent)
         Task { @MainActor in self.previewImage = cgImage }
     }

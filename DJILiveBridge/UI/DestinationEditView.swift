@@ -312,7 +312,7 @@ private final class AuthSessionBox {
 }
 
 /// Презентер для ASWebAuthenticationSession в SwiftUI-приложении.
-private final class AuthPresentationContextProvider: NSObject, ASWebAuthenticationSessionPresentationContextProviding {
+private final class AuthPresentationContextProvider: NSObject, ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         for scene in scenes {
