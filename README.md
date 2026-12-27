@@ -103,7 +103,8 @@ iOS-приложение (iPhone/iPad, iOS 16+) для прямых эфиров
 Каждая сборка по тегу `v*` публикуется как GitHub Release с неподписанным IPA:
 
 - страница релизов: `https://github.com/AlexandrMikhailov1990/custom-ot4et/releases`
-- прямой файл: `https://github.com/AlexandrMikhailov1990/custom-ot4et/releases/download/<tag>/DJILiveBridge.ipa`
+- прямой файл (v0.1.0): `https://github.com/AlexandrMikhailov1990/custom-ot4et/releases/download/v0.1.0/DJILiveBridge.ipa`
+- собирается автоматически при каждом push и по тегам `v*` (CI зелёный с v0.1.0)
 
 CI (`.github/workflows/build-ipa.yml`, macOS-раннер GitHub) собирает IPA при каждом push и публикует релиз по тегам `v*`. IPA неподписанный: установите его любым сайдлоадером (AltStore / SideStore / Sideloadly) — он подпишет приложение вашим Apple ID (подписка на 7 дней у бесплатного аккаунта продлевается автоматически тем же сайдлоадером).
 
