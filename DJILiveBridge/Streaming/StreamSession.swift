@@ -71,6 +71,8 @@ final class StreamSession: ObservableObject {
     private var destinationsByID: [UUID: StreamDestination] = [:]
     private var activeConfig: Config?
     private var directMode = false
+    /// Подавление превью‑кадров на время остановки (500‑мс дебаунс не нужен — флаг сбрасывается в stop()).
+    private var suppressPreviewFrames = false
 
     private let sessionQueue = DispatchQueue(label: "stream.session", qos: .userInitiated)
     private var lastVideoConfigTag: Data?
@@ -119,7 +121,7 @@ final class StreamSession: ObservableObject {
             if directMode {
                 startDirectMode(bridge: bridge, config: config)
             } else {
-                startEncodedMode(bridge: bridge, config: config)
+                try startEncodedMode(bridge: bridge, config: config)
             }
         } catch {
             stop()

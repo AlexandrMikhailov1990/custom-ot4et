@@ -154,7 +154,7 @@ final class RTMPClient {
         }
         parameters.allowLocalEndpointReuse = true
 
-        let endpoint = NWEndpoint.hostPort(host: .name(host), port: nwPort)
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: nwPort)
         let connection = NWConnection(to: endpoint, using: parameters)
         self.connection = connection
         phase = .tcpConnecting
@@ -263,7 +263,7 @@ final class RTMPClient {
 
         phase = .connectSent
         sendSetChunkSizeLocked(outboundChunkSize)
-        sendWindowAckSizeLocked(2_500_000)
+        sendWindowAckSizeLocked(UInt32(2_500_000))
         sendConnectCommandLocked()
     }
 

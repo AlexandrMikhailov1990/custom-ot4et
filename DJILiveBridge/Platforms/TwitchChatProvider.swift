@@ -177,7 +177,7 @@ final class TwitchChatProvider: ChatProvider {
     private var socketTask: URLSessionWebSocketTask?
     private var loopTask: Task<Void, Never>?
     private var stopped = false
-    private var backoff = BackoffPolicy(maxAttempts: 0, maxDelay: 15)
+    private var backoff = BackoffPolicy(maxDelay: 15, maxAttempts: 0)
 
     init(destinationID: UUID, channel: String, tokenProvider: @escaping () async -> String?) {
         self.destinationID = destinationID

@@ -285,14 +285,15 @@ enum PlatformService {
     /// Чистый TCP-connect к хосту:порту из URL (без RTMP-handshake).
     static func testReachability(url: URL) async -> Bool {
         let defaultPort = url.scheme?.lowercased() == "rtmps" ? 443 : 1935
-        guard let host = url.host, let portValue = url.port ?? defaultPort,
-              (1...65535).contains(portValue),
+        guard let host = url.host else { return false }
+        let portValue = url.port ?? defaultPort
+        guard (1...65535).contains(portValue),
               let nwPort = NWEndpoint.Port(rawValue: UInt16(portValue)) else { return false }
         let useTLS = url.scheme?.lowercased() == "rtmps"
         let parameters: NWParameters = useTLS
             ? NWParameters(tls: NWProtocolTLS.Options(), tcp: NWProtocolTCP.Options())
             : NWParameters()
-        let connection = NWConnection(to: NWEndpoint.hostPort(host: .name(host), port: nwPort), using: parameters)
+        let connection = NWConnection(to: NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: nwPort), using: parameters)
         return await withCheckedContinuation { continuation in
             let queue = DispatchQueue(label: "reachability.check")
             var resumed = false

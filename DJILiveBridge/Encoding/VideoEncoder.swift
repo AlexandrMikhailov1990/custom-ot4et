@@ -177,14 +177,14 @@ final class VideoEncoder {
 
     fileprivate func handleEncoded(_ sampleBuffer: CMSampleBuffer) {
         let status = CMSampleBufferGetDataBuffer(sampleBuffer).map { blockBuffer -> (Data, Bool) in
-            var dataPointer: UnsafeMutableRawPointer?
+            var dataPointer: UnsafeMutablePointer<CChar>?
             var totalLength = 0
             let copyStatus = CMBlockBufferGetDataPointer(blockBuffer, atOffset: 0, lengthAtOffsetOut: nil,
                                                          totalLengthOut: &totalLength, dataPointerOut: &dataPointer)
             guard copyStatus == kCMBlockBufferNoErr, let dataPointer, totalLength > 0 else {
                 return (Data(), false)
             }
-            let raw = Data(bytes: dataPointer, count: totalLength)
+            let raw = Data(bytes: UnsafeRawPointer(dataPointer), count: totalLength)
             let isKey = containsKeyFrameNAL(raw)
             return (raw, isKey)
         }
