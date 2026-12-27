@@ -39,12 +39,15 @@ jobs:
 
       - name: Build unsigned .app
         run: |
-          set -euo pipefail
+          set -uo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then
             VERSION="0.1.0"
           fi
           echo "MARKETING_VERSION=$VERSION build=${{ github.run_number }}"
+          # Компиляторные ошибки дополнительно уходят в ::error::-аннотации:
+          # их видно через GitHub API без доступа к полному логу запуска.
+          set +e
           xcodebuild build \
             -project DJILiveBridge.xcodeproj \
             -scheme DJILiveBridge \
@@ -54,7 +57,23 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             MARKETING_VERSION="$VERSION" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          BUILD_STATUS=${PIPESTATUS[0]}
+          set -e
+          if [[ "$BUILD_STATUS" -ne 0 ]]; then
+            echo "xcodebuild failed (exit $BUILD_STATUS) — emitting error annotations"
+            grep -E ": error: " "$RUNNER_TEMP/build.log" | head -n 100 | while IFS= read -r line; do
+              esc() { local v="$1"; v="${v//%/\%25}"; v="${v//$'\r'/}"; v="${v//$'\n'/ }"; echo "$v"; }
+              if [[ "$line" =~ ^(.+):([0-9]+):([0-9]+):[[:space:]]error:[[:space:]](.*)$ ]]; then
+                file="${BASH_REMATCH[1]}"; lno="${BASH_REMATCH[2]}"; cno="${BASH_REMATCH[3]}"; msg="${BASH_REMATCH[4]}"
+                rel="${file#"$GITHUB_WORKSPACE"/}"
+                echo "::error file=$(esc "$rel"),line=$lno,col=$cno::$(esc "$msg")"
+              else
+                echo "::error::$(esc "$line")"
+              fi
+            done
+            exit "$BUILD_STATUS"
+          fi
 
       - name: Package unsigned .ipa
         run: |
