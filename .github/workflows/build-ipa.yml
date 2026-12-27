@@ -41,15 +41,29 @@ jobs:
         if: always()
         run: |
           set +e
-          cp DJILiveBridge.xcodeproj/project.pbxproj /tmp/pbxproj.bak
-          xcodebuild -version 2>&1 | head -n 2 | while IFS= read -r l; do echo "::warning::ver: $l"; done
-          sed -i '' 's/objectVersion = 56;/objectVersion = 77;/' DJILiveBridge.xcodeproj/project.pbxproj
-          xcodebuild -list -project DJILiveBridge.xcodeproj 2>&1 | grep -E "error:|setOwner|damaged|Schemes:|Targets:" | head -n 10 | while IFS= read -r l; do echo "::warning::B77: $l"; done
-          cp /tmp/pbxproj.bak DJILiveBridge.xcodeproj/project.pbxproj
-          sudo xcode-select -s /Applications/Xcode_16.4.app >/dev/null 2>&1
-          xcodebuild -version 2>&1 | head -n 2 | while IFS= read -r l; do echo "::warning::ver16: $l"; done
-          xcodebuild -list -project DJILiveBridge.xcodeproj 2>&1 | grep -E "error:|setOwner|damaged|Schemes:|Targets:" | head -n 10 | while IFS= read -r l; do echo "::warning::C16: $l"; done
-          cp /tmp/pbxproj.bak DJILiveBridge.xcodeproj/project.pbxproj
+          python3 - <<'PYEOF'
+          import re, subprocess, pathlib
+          path = pathlib.Path("DJILiveBridge.xcodeproj/project.pbxproj")
+          orig = path.read_text()
+          APP = "E3435DDA2687639586BF0B70"
+          TESTS = "A700229C3AC2DAE057FE5B27"
+          def try_list(label, text):
+              path.write_text(text)
+              try:
+                  r = subprocess.run(["xcodebuild", "-list", "-project", "DJILiveBridge.xcodeproj"],
+                                     capture_output=True, text=True, timeout=120)
+                  out = r.stdout + r.stderr
+                  fe = next((l.strip() for l in out.splitlines() if "error:" in l or "setOwner" in l), "")[:170]
+                  print(f"::warning::{label}: rc={r.returncode} {'PASS' if r.returncode == 0 else 'FAIL'} {fe}")
+              except Exception as e:
+                  print(f"::warning::{label}: EXC {e}")
+          try_list("V1-no-tests-in-targets", orig.replace(f"{TESTS} /* DJILiveBridgeTests */, ", ""))
+          try_list("V2-no-app-in-targets", orig.replace(f"{APP} /* DJILiveBridge */, ", ""))
+          try_list("V3-empty-targets", re.sub(r"targets = \([^;]*;", "targets = ();", orig, count=1))
+          try_list("V4-no-testtargetid", re.sub(r"; TestTargetID = [0-9A-F]{24}", "", orig))
+          path.write_text(orig)
+          print("::warning::diag-bisect-done")
+          PYEOF
 
       - name: Build unsigned .app
         run: |
