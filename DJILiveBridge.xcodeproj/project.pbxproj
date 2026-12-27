@@ -7,9 +7,11 @@
 	objects = {
 /* Begin PBXBuildFile section */
 		B616107907B7DF17F175DE57 /* CameraBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A30319E3C3047246E171DC /* CameraBridge.swift */; };
+		7271F106A0D60FE9FF3246A9 /* DJIBLEProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D163E50B7FB2DC4D0F3D4CE /* DJIBLEProtocol.swift */; };
 		835B00D29E64BC14BE1A02CE /* DJICameraBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91165FBE35FF6831C3431795 /* DJICameraBridge.swift */; };
 		588D5923B2A2427F5E27797E /* IPhoneCameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8112354E6969A6B8B3200566 /* IPhoneCameraCapture.swift */; };
 		BBB371423E14AC19FE26581D /* MicCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8A0E1EEAC0EF29FF05C4445 /* MicCapture.swift */; };
+		C5469F4A4116FA96ACA72B26 /* USBWebcamCameraBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6103F52CBAD171E7277278C2 /* USBWebcamCameraBridge.swift */; };
 		3DC2445191C39E70BC35E3A0 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E87DF7CB8CA58E378E73547 /* ContentView.swift */; };
 		AF3AB2F9328A0071FD76D610 /* AMF0.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7F33101B36E7A81D5D7730 /* AMF0.swift */; };
 		F7B0D6EE8178EF4412608748 /* AdaptiveBitrateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14EB51F0ACBC8EE3DC05FB91 /* AdaptiveBitrateController.swift */; };
@@ -38,6 +40,7 @@
 		23AEC2164E28F2A7D8BECF93 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FEF91DF75A9D9E5349C2893 /* SettingsView.swift */; };
 		FE47A4651F75853234E14ABA /* UnifiedChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B71A73768306AC1D758F12 /* UnifiedChatView.swift */; };
 		6FAB3A7CBD777DE8E99C6710 /* ChatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E841A122986231D823E2608D /* ChatTests.swift */; };
+		C8D92305632F0926EDD45B8C /* DJIBLETests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 361DDFDAD3F063101223D28D /* DJIBLETests.swift */; };
 		708E6F8BF26417AA4D1F3D7C /* DJILiveBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48B55A5232F3FFB484F443E0 /* DJILiveBridgeTests.swift */; };
 		057308A829F84B2B139D6264 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 829A75429A41187D66F99CD3 /* AVFoundation.framework */; };
 		C1F8DB07E670ACF9926B8B4D /* VideoToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F87818BC36BBBD965BB21572 /* VideoToolbox.framework */; };
@@ -67,9 +70,11 @@
 /* End PBXContainerItemProxy section */
 /* Begin PBXFileReference section */
 		B6A30319E3C3047246E171DC /* CameraBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CameraBridge.swift"; path = "CameraBridge.swift"; sourceTree = "<group>"; };
+		8D163E50B7FB2DC4D0F3D4CE /* DJIBLEProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DJIBLEProtocol.swift"; path = "DJIBLEProtocol.swift"; sourceTree = "<group>"; };
 		91165FBE35FF6831C3431795 /* DJICameraBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DJICameraBridge.swift"; path = "DJICameraBridge.swift"; sourceTree = "<group>"; };
 		8112354E6969A6B8B3200566 /* IPhoneCameraCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "IPhoneCameraCapture.swift"; path = "IPhoneCameraCapture.swift"; sourceTree = "<group>"; };
 		D8A0E1EEAC0EF29FF05C4445 /* MicCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MicCapture.swift"; path = "MicCapture.swift"; sourceTree = "<group>"; };
+		6103F52CBAD171E7277278C2 /* USBWebcamCameraBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "USBWebcamCameraBridge.swift"; path = "USBWebcamCameraBridge.swift"; sourceTree = "<group>"; };
 		6E87DF7CB8CA58E378E73547 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ContentView.swift"; path = "ContentView.swift"; sourceTree = "<group>"; };
 		2E7F33101B36E7A81D5D7730 /* AMF0.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AMF0.swift"; path = "AMF0.swift"; sourceTree = "<group>"; };
 		14EB51F0ACBC8EE3DC05FB91 /* AdaptiveBitrateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AdaptiveBitrateController.swift"; path = "AdaptiveBitrateController.swift"; sourceTree = "<group>"; };
@@ -101,6 +106,7 @@
 		8FEF91DF75A9D9E5349C2893 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "SettingsView.swift"; sourceTree = "<group>"; };
 		25B71A73768306AC1D758F12 /* UnifiedChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "UnifiedChatView.swift"; path = "UnifiedChatView.swift"; sourceTree = "<group>"; };
 		E841A122986231D823E2608D /* ChatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatTests.swift"; path = "ChatTests.swift"; sourceTree = "<group>"; };
+		361DDFDAD3F063101223D28D /* DJIBLETests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DJIBLETests.swift"; path = "DJIBLETests.swift"; sourceTree = "<group>"; };
 		48B55A5232F3FFB484F443E0 /* DJILiveBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DJILiveBridgeTests.swift"; path = "DJILiveBridgeTests.swift"; sourceTree = "<group>"; };
 		829A75429A41187D66F99CD3 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		F87818BC36BBBD965BB21572 /* VideoToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = VideoToolbox.framework; path = System/Library/Frameworks/VideoToolbox.framework; sourceTree = SDKROOT; };
@@ -199,9 +205,11 @@
 			isa = PBXGroup;
 			children = (
 				B6A30319E3C3047246E171DC,
+				8D163E50B7FB2DC4D0F3D4CE,
 				91165FBE35FF6831C3431795,
 				8112354E6969A6B8B3200566,
 				D8A0E1EEAC0EF29FF05C4445,
+				6103F52CBAD171E7277278C2,
 			);
 			name = "Capture";
 			path = "Capture";
@@ -269,6 +277,7 @@
 			isa = PBXGroup;
 			children = (
 				E841A122986231D823E2608D,
+				361DDFDAD3F063101223D28D,
 				48B55A5232F3FFB484F443E0,
 			);
 			name = "DJILiveBridgeTests";
@@ -334,9 +343,11 @@
 		4821909E9BF9E73E471FEA84 /* Sources */ = {
 			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 				B616107907B7DF17F175DE57 /* CameraBridge.swift in Sources */,
+				7271F106A0D60FE9FF3246A9 /* DJIBLEProtocol.swift in Sources */,
 				835B00D29E64BC14BE1A02CE /* DJICameraBridge.swift in Sources */,
 				588D5923B2A2427F5E27797E /* IPhoneCameraCapture.swift in Sources */,
 				BBB371423E14AC19FE26581D /* MicCapture.swift in Sources */,
+				C5469F4A4116FA96ACA72B26 /* USBWebcamCameraBridge.swift in Sources */,
 				3DC2445191C39E70BC35E3A0 /* ContentView.swift in Sources */,
 				AF3AB2F9328A0071FD76D610 /* AMF0.swift in Sources */,
 				F7B0D6EE8178EF4412608748 /* AdaptiveBitrateController.swift in Sources */,
@@ -368,6 +379,7 @@
 		D3B6D4B6799995BE6A7BCB75 /* Sources */ = {
 			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 				6FAB3A7CBD777DE8E99C6710 /* ChatTests.swift in Sources */,
+				C8D92305632F0926EDD45B8C /* DJIBLETests.swift in Sources */,
 				708E6F8BF26417AA4D1F3D7C /* DJILiveBridgeTests.swift in Sources */,
 			); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */

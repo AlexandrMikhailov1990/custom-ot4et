@@ -16,6 +16,11 @@ struct HomeView: View {
     @AppStorage("customFPS") private var customFPS = 30
     @AppStorage("customBitrateKbps") private var customBitrateKbps = 4500
 
+    /// BLE-сессия DJI (синглтон): поиск/сопряжение камеры прямо на главном экране.
+    @ObservedObject private var djiSession = DJIBLESession.shared
+    @State private var djiWiFiPassword = DJIBLESession.shared.wifiPassword
+    @State private var djiPairInProgress = false
+
     @State private var navigationPath = NavigationPath()
     @State private var showStartConfirmation = false
     @State private var showSettings = false
@@ -36,6 +41,9 @@ struct HomeView: View {
                         liveBanner
                     }
                     cameraSection
+                    if cameraSource == .dji {
+                        djiCameraSection
+                    }
                     destinationsSection
                     qualitySection
                     audioSection
@@ -136,9 +144,114 @@ struct HomeView: View {
 
     private var cameraHint: String {
         switch cameraSource {
-        case .dji: return "Камера DJI найдётся по Bluetooth в начале эфира"
-        case .iphone: return "Встроенная камера iPhone (работает и в симуляторе без камеры — нет)"
+        case .dji: return "Камера сама выйдет в Wi-Fi и начнёт RTMP-стрим (без DJI SDK)"
+        case .iphone: return "Встроенная камера iPhone"
+        case .usb: return "USB-камера в режиме веб-камеры (только iPad, iOS 17+)"
         case .mock: return "Синтетическая картинка для проверки RTMP"
+        }
+    }
+
+    /// Пред-подключение DJI-камеры по BLE: поиск, выбор, сопряжение, поля Wi-Fi.
+    private var djiCameraSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Камера DJI по Bluetooth (без DJI SDK)").font(.headline)
+
+            HStack {
+                Image(systemName: phaseSymbol)
+                Text(djiSession.phase.statusText)
+                    .font(.subheadline)
+                    .foregroundColor(phaseColor)
+                Spacer()
+                if let battery = djiSession.batteryLevel {
+                    Label("\(battery)%", systemImage: "battery.\(batteryLevelSymbol(battery))")
+                        .font(.subheadline)
+                        .foregroundColor(battery < 20 ? .red : .secondary)
+                }
+            }
+
+            TextField("SSID Wi-Fi для камеры", text: Binding(
+                get: { djiSession.wifiSSID },
+                set: { djiSession.wifiSSID = $0 }))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            SecureField("Пароль Wi-Fi", text: $djiWiFiPassword)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .onChange(of: djiWiFiPassword) { newValue in
+                    djiSession.wifiPassword = newValue
+                }
+            Text("Камера выйдет в эту сеть сама и будет транслировать напрямую на сервер. Сеть должна иметь доступ в интернет; iPhone останется пультом сопряжения — приложение держите открытым. Пароль хранится только в Keychain этого устройства.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+
+            Button {
+                djiSession.scanDevices()
+            } label: {
+                Label("Найти камеры DJI", systemImage: "magnifyingglass")
+            }
+            .disabled(session.isLive || isDJIConnectInProgress)
+
+            if !djiSession.discoveredDevices.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Найдено рядом:").font(.subheadline).foregroundColor(.secondary)
+                    ForEach(djiSession.discoveredDevices) { device in
+                        Button {
+                            connectDJI(to: device.id)
+                        } label: {
+                            HStack {
+                                Image(systemName: djiSession.preferredDeviceID == device.id ? "checkmark.circle.fill" : "video.circle")
+                                VStack(alignment: .leading) {
+                                    Text(device.name)
+                                    Text(device.model).font(.footnote).foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                Text("\(device.rssi) дБм").font(.footnote).foregroundColor(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(session.isLive || isDJIConnectInProgress)
+                    }
+                }
+            }
+
+            Text("Прямой стрим с камеры возможен только на одно назначение. Для мультистрима на 2–3 площадки выберите камерой iPhone.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+        }
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(12)
+    }
+
+    private var isDJIConnectInProgress: Bool {
+        djiPairInProgress
+    }
+
+    private var phaseSymbol: String {
+        switch djiSession.phase {
+        case .idle: return "video.slash"
+        case .scanning, .connecting: return "magnifyingglass"
+        case .pairing: return "link"
+        case .paired, .resetting, .preparing, .wifiSetup, .configuring, .startingStream: return "video.fill"
+        case .streaming: return "antenna.radiowaves.left.and.right"
+        case .failed: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    private var phaseColor: Color {
+        switch djiSession.phase {
+        case .failed: return .red
+        case .streaming, .paired: return .green
+        default: return .secondary
+        }
+    }
+
+    private func connectDJI(to deviceID: UUID) {
+        djiPairInProgress = true
+        djiSession.connectAndPair(deviceID: deviceID) { _ in
+            DispatchQueue.main.async { djiPairInProgress = false }
         }
     }
 
@@ -387,11 +500,24 @@ struct HomeView: View {
             localError = "У одного из назначений некорректный RTMP URL."
             return
         }
+        var djiWiFi: (ssid: String, password: String)? = nil
+        if cameraSource == .dji {
+            guard resolved.count == 1 else {
+                localError = "Прямая трансляция с камеры DJI идёт только на одно назначение. Отключите лишние назначения или выберите камеру iPhone для мультистрима."
+                return
+            }
+            guard !djiSession.wifiSSID.isEmpty else {
+                localError = "Для камеры DJI укажите SSID Wi-Fi: камера сама выйдет в эту сеть и начнёт стрим."
+                return
+            }
+            djiWiFi = (ssid: djiSession.wifiSSID, password: djiSession.wifiPassword)
+        }
         let config = StreamSession.Config(
             cameraSource: cameraSource,
             audioSource: audioSource,
             preset: preset,
-            destinations: resolved)
+            destinations: resolved,
+            djiWiFi: djiWiFi)
         session.start(config: config)
         if session.errorMessage == nil {
             // Единый чат всех площадок стартует вместе с эфиром.

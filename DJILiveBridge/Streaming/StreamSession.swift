@@ -11,6 +11,7 @@ final class StreamSession: ObservableObject {
     enum CameraSource: String, CaseIterable {
         case dji = "Камера DJI"
         case iphone = "Камера iPhone"
+        case usb = "USB-камера (iPad)"
         case mock = "Mock (симулятор)"
     }
 
@@ -27,6 +28,9 @@ final class StreamSession: ObservableObject {
         var preset: QualityPreset
         /// Готовые publish-URL (с ключами из Keychain) по id назначений.
         var destinations: [(destination: StreamDestination, publishURL: URL)]
+        /// Wi-Fi для прямого стрима с DJI-камеры (камера сама выходит в эту сеть).
+        /// Пароль передаётся в мост только на время старта и не логируется.
+        var djiWiFi: (ssid: String, password: String)? = nil
     }
 
     // MARK: Публикуемое состояние для UI
@@ -108,7 +112,7 @@ final class StreamSession: ObservableObject {
             previewLayer = bridge.previewLayer
 
             // Гибридный путь (6.3): одна DJI-камера + одно назначение —
-            // прямой RTMP с камеры через LiveStreamManager, без локального кодера.
+            // прямой RTMP с самой камеры по BLE-команде, без локального кодера.
             let singleDestination = config.destinations.count == 1
             directMode = config.cameraSource == .dji && singleDestination && bridge.supportsDirectRTMP
 
@@ -183,17 +187,34 @@ final class StreamSession: ObservableObject {
         let bridge: CameraBridge
         switch config.cameraSource {
         case .dji:
+            // Прямой путь камеры: камера сама кодирует и шлёт RTMP на ОДИН адрес.
+            // Для мультистрима DJI-источник недоступен — нужна камера iPhone/USB.
+            guard config.destinations.count == 1 else {
+                throw CameraBridgeError.djiDirectNeedsSingleDestination
+            }
+            guard let wifi = config.djiWiFi, !wifi.ssid.isEmpty else {
+                throw CameraBridgeError.djiWiFiCredentialsMissing
+            }
             let dji = DJICameraBridge()
+            dji.directResolution = DJIStreamResolution(preset: config.preset)
+            dji.directFPS = DJIStreamFPS(preset: config.preset)
+            dji.directBitrateKbps = max(500, config.preset.videoBitrateBps / 1000)
+            DJIBLESession.shared.wifiSSID = wifi.ssid
+            DJIBLESession.shared.wifiPassword = wifi.password
             bridge = dji
         case .iphone:
             let iphone = IPhoneCameraBridge()
             iphone.preferredSessionPreset = config.preset.height >= 1080 ? .hd1920x1080 : .hd1280x720
             bridge = iphone
+        case .usb:
+            let usb = USBWebcamCameraBridge()
+            usb.preferredSessionPreset = config.preset.height >= 1080 ? .hd1920x1080 : .hd1280x720
+            bridge = usb
         case .mock:
             bridge = MockCameraBridge()
         }
         // Для прямого пути камеру не «стартим» как источник кадров:
-        // LiveStreamManager сам управляет захватом.
+        // камера сама захватывает, кодирует и шлёт RTMP после BLE-старта.
         if !(config.cameraSource == .dji && config.destinations.count == 1) {
             try bridge.start()
         }

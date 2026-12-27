@@ -740,6 +740,106 @@
           }
         }
       }
+    },
+    "Камера DJI по Bluetooth (без DJI SDK)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DJI camera via Bluetooth (no DJI SDK)"
+          }
+        }
+      }
+    },
+    "SSID Wi-Fi для камеры": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi SSID for the camera"
+          }
+        }
+      }
+    },
+    "Пароль Wi-Fi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi password"
+          }
+        }
+      }
+    },
+    "Камера выйдет в эту сеть сама и будет транслировать напрямую на сервер. Сеть должна иметь доступ в интернет; iPhone останется пультом сопряжения — приложение держите открытым. Пароль хранится только в Keychain этого устройства.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera will join this network itself and stream directly to the server. The network must have internet access to the RTMP server; your iPhone stays as the pairing remote — keep the app open. The password is stored only in this device's Keychain."
+          }
+        }
+      }
+    },
+    "Найти камеры DJI": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find DJI cameras"
+          }
+        }
+      }
+    },
+    "Найдено рядом:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Found nearby:"
+          }
+        }
+      }
+    },
+    "Прямой стрим с камеры возможен только на одно назначение. Для мультистрима на 2–3 площадки выберите камерой iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct streaming from the camera works to a single destination only. For multistreaming to 2–3 services, use the iPhone camera."
+          }
+        }
+      }
+    },
+    "USB-камера (iPad)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB camera (iPad)"
+          }
+        }
+      }
+    },
+    "Камера сама выйдет в Wi-Fi и начнёт RTMP-стрим (без DJI SDK)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera joins Wi-Fi itself and starts the RTMP stream (no DJI SDK)"
+          }
+        }
+      }
+    },
+    "USB-камера в режиме веб-камеры (только iPad, iOS 17+)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB webcam-mode camera (iPad only, iOS 17+)"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -32,6 +32,10 @@ enum CameraBridgeError: LocalizedError {
     case sdkNotLinked
     case directRTMPUnsupported
     case directRTMPFailed(String)
+    /// Прямой стрим с DJI-камеры работает на одно назначение (камера шлёт один RTMP сама).
+    case djiDirectNeedsSingleDestination
+    /// Для прямого стрима с DJI нужны SSID/пароль Wi-Fi, в которую выйдет камера.
+    case djiWiFiCredentialsMissing
 
     var errorDescription: String? {
         switch self {
@@ -40,6 +44,8 @@ enum CameraBridgeError: LocalizedError {
         case .sdkNotLinked: return "DJI Mobile SDK не подключён к проекту (см. README, раздел интеграции DJI)."
         case .directRTMPUnsupported: return "Прямая RTMP-трансляция с камеры недоступна для этого источника."
         case .directRTMPFailed(let message): return "Прямой стрим с камеры: \(message)"
+        case .djiDirectNeedsSingleDestination: return "Прямая трансляция с камеры DJI возможна только на одно назначение. Для мультистрима выберите камеру iPhone."
+        case .djiWiFiCredentialsMissing: return "Для камеры DJI укажите SSID и пароль Wi-Fi (камера сама выйдет в эту сеть и начнёт стрим)."
         }
     }
 }
@@ -64,8 +70,8 @@ protocol CameraBridge: AnyObject {
     func start() throws
     func stop()
 
-    /// Вариант A (6.3): камера сама шлёт RTMP через DJILiveStreamManager —
-    /// iPhone не кодирует видео. Доступно только для DJI с подключённым SDK.
+    /// Вариант A (6.3): камера сама шлёт RTMP (DJI по BLE-команде, без Mobile SDK) —
+    /// iPhone не кодирует видео. Только одно назначение и только RTMP.
     var supportsDirectRTMP: Bool { get }
     func startDirectRTMP(url: URL, completion: @escaping (Result<Void, Error>) -> Void)
     func stopDirectRTMP()
