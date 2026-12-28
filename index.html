@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Топа и потерянная радуга — мультик для самых маленьких</title>
+<meta name="description" content="Полноценный интерактивный мультфильм для малышей 2–5 лет: Мишка Топа и его друзья возвращают радуге цвета. Учим цвета и счёт от 1 до 5.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23FFD23F'/%3E%3Ccircle cx='35' cy='42' r='6' fill='%23333'/%3E%3Ccircle cx='65' cy='42' r='6' fill='%23333'/%3E%3Cpath d='M30 62 Q50 78 70 62' stroke='%23333' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ SVG LIBRARY: characters & decorations ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+
+    <symbol id="bear" viewBox="0 0 220 220">
+      <circle cx="52" cy="52" r="28" fill="#8B5A34"/><circle cx="168" cy="52" r="28" fill="#8B5A34"/>
+      <circle cx="52" cy="52" r="14" fill="#D9A679"/><circle cx="168" cy="52" r="14" fill="#D9A679"/>
+      <ellipse cx="82" cy="206" rx="24" ry="11" fill="#8B5A34"/><ellipse cx="138" cy="206" rx="24" ry="11" fill="#8B5A34"/>
+      <path d="M58 138 Q58 114 86 112 L134 112 Q162 114 162 138 L166 186 Q166 202 150 202 L70 202 Q54 202 54 186 Z" fill="#289E8F"/>
+      <ellipse cx="50" cy="162" rx="15" ry="30" fill="#23907F" transform="rotate(16 50 162)"/>
+      <circle cx="41" cy="189" r="12" fill="#A6713F"/>
+      <ellipse cx="170" cy="148" rx="15" ry="30" fill="#23907F" transform="rotate(-38 170 148)"/>
+      <circle cx="187" cy="124" r="13" fill="#A6713F"/>
+      <path d="M110 178 c-19-15-25-23-25-32 0-9 6-13 13-13 5 0 10 3 12 8 2-5 7-8 12-8 7 0 13 4 13 13 0 9-6 17-25 32z" fill="#fff"/>
+      <circle cx="110" cy="82" r="60" fill="#A6713F"/>
+      <ellipse cx="110" cy="104" rx="31" ry="25" fill="#EDC9A3"/>
+      <ellipse cx="110" cy="94" rx="11" ry="8" fill="#503222"/>
+      <path d="M110 102 Q110 114 97 116 M110 102 Q110 114 123 116" stroke="#503222" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <circle cx="87" cy="75" r="6.5" fill="#2B1A10"/><circle cx="89.5" cy="72.5" r="2.2" fill="#fff"/>
+      <circle cx="133" cy="75" r="6.5" fill="#2B1A10"/><circle cx="135.5" cy="72.5" r="2.2" fill="#fff"/>
+      <path d="M76 63 Q87 57 98 63 M122 63 Q133 57 144 63" stroke="#503222" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="66" cy="98" rx="11" ry="6.5" fill="#FF9D9D" opacity=".7"/>
+      <ellipse cx="154" cy="98" rx="11" ry="6.5" fill="#FF9D9D" opacity=".7"/>
+    </symbol>
+
+    <symbol id="bunny" viewBox="0 0 200 224">
+      <ellipse cx="70" cy="204" rx="24" ry="11" fill="#fff" stroke="#E3DCD0" stroke-width="2"/>
+      <ellipse cx="130" cy="204" rx="24" ry="11" fill="#fff" stroke="#E3DCD0" stroke-width="2"/>
+      <ellipse cx="70" cy="204" rx="12" ry="5" fill="#FFC2D1"/><ellipse cx="130" cy="204" rx="12" ry="5" fill="#FFC2D1"/>
+      <ellipse cx="98" cy="168" rx="44" ry="44" fill="#fff" stroke="#E3DCD0" stroke-width="2"/>
+      <ellipse cx="52" cy="162" rx="12" ry="26" fill="#fff" stroke="#E3DCD0" stroke-width="2" transform="rotate(18 52 162)"/>
+      <ellipse cx="146" cy="150" rx="12" ry="28" fill="#fff" stroke="#E3DCD0" stroke-width="2" transform="rotate(-42 146 150)"/>
+      <ellipse cx="72" cy="40" rx="17" ry="44" fill="#fff" stroke="#E3DCD0" stroke-width="2" transform="rotate(-9 72 40)"/>
+      <ellipse cx="124" cy="38" rx="17" ry="46" fill="#fff" stroke="#E3DCD0" stroke-width="2" transform="rotate(11 124 38)"/>
+      <ellipse cx="72" cy="42" rx="8" ry="29" fill="#FFC2D1" transform="rotate(-9 72 42)"/>
+      <ellipse cx="124" cy="40" rx="8" ry="31" fill="#FFC2D1" transform="rotate(11 124 40)"/>
+      <circle cx="98" cy="98" r="50" fill="#fff" stroke="#E3DCD0" stroke-width="2"/>
+      <circle cx="79" cy="94" r="6" fill="#2B1A10"/><circle cx="81.5" cy="91.5" r="2" fill="#fff"/>
+      <circle cx="117" cy="94" r="6" fill="#2B1A10"/><circle cx="119.5" cy="91.5" r="2" fill="#fff"/>
+      <path d="M71 86 l-7-5 M79 84 l-3-8 M117 84 l3-8 M125 86 l7-5" stroke="#2B1A10" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M93 106 Q98 101 103 106 Q103 112 98 114 Q93 112 93 106z" fill="#FF7BAC"/>
+      <path d="M98 114 Q98 122 89 123 M98 114 Q98 122 107 123" stroke="#8A6D5A" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <ellipse cx="62" cy="110" rx="10" ry="6" fill="#FFB3C6" opacity=".8"/>
+      <ellipse cx="134" cy="110" rx="10" ry="6" fill="#FFB3C6" opacity=".8"/>
+      <path d="M122 58 L140 46 L144 64 Z" fill="#FF7BAC"/><path d="M122 58 L106 48 L104 66 Z" fill="#FF7BAC"/>
+      <circle cx="122" cy="58" r="7" fill="#F95D9B"/>
+    </symbol>
+
+    <symbol id="fox" viewBox="0 0 220 224">
+      <ellipse cx="176" cy="168" rx="34" ry="56" fill="#E86A17" transform="rotate(-24 176 168)"/>
+      <ellipse cx="188" cy="128" rx="24" ry="30" fill="#FFF1DE" transform="rotate(-24 188 128)"/>
+      <ellipse cx="80" cy="208" rx="23" ry="11" fill="#6B3F25"/><ellipse cx="132" cy="208" rx="23" ry="11" fill="#6B3F25"/>
+      <path d="M52 66 L40 12 L92 40 Z" fill="#E86A17"/><path d="M168 66 L180 12 L128 40 Z" fill="#E86A17"/>
+      <path d="M52 66 L44 28 L70 42 Z" fill="#5A3418"/><path d="M168 66 L176 28 L150 42 Z" fill="#5A3418"/>
+      <path d="M58 62 L52 30 L78 46 Z" fill="#FFD9B3"/><path d="M162 62 L168 30 L142 46 Z" fill="#FFD9B3"/>
+      <ellipse cx="106" cy="172" rx="50" ry="44" fill="#E86A17"/>
+      <ellipse cx="106" cy="182" rx="27" ry="32" fill="#FFF1DE"/>
+      <ellipse cx="56" cy="168" rx="13" ry="27" fill="#D95E0E" transform="rotate(18 56 168)"/>
+      <ellipse cx="156" cy="168" rx="13" ry="27" fill="#D95E0E" transform="rotate(-18 156 168)"/>
+      <circle cx="106" cy="88" r="57" fill="#F07B1D"/>
+      <ellipse cx="83" cy="116" rx="29" ry="23" fill="#FFF1DE"/><ellipse cx="129" cy="116" rx="29" ry="23" fill="#FFF1DE"/>
+      <ellipse cx="106" cy="105" rx="11" ry="8" fill="#3B2314"/>
+      <path d="M106 113 Q106 124 95 126 M106 113 Q106 124 117 126" stroke="#3B2314" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="83" cy="80" r="6.5" fill="#2B1A10"/><circle cx="85.5" cy="77.5" r="2.2" fill="#fff"/>
+      <circle cx="129" cy="80" r="6.5" fill="#2B1A10"/><circle cx="131.5" cy="77.5" r="2.2" fill="#fff"/>
+      <ellipse cx="60" cy="104" rx="10" ry="6" fill="#FF9D76" opacity=".8"/>
+      <ellipse cx="152" cy="104" rx="10" ry="6" fill="#FF9D76" opacity=".8"/>
+    </symbol>
+
+    <symbol id="frog" viewBox="0 0 200 196">
+      <ellipse cx="36" cy="166" rx="30" ry="14" fill="#58B93C" transform="rotate(-16 36 166)"/>
+      <ellipse cx="164" cy="166" rx="30" ry="14" fill="#58B93C" transform="rotate(16 164 166)"/>
+      <ellipse cx="100" cy="114" rx="72" ry="60" fill="#69C24A"/>
+      <ellipse cx="100" cy="140" rx="40" ry="34" fill="#DFF5C8"/>
+      <ellipse cx="36" cy="128" rx="12" ry="26" fill="#58B93C" transform="rotate(20 36 128)"/>
+      <ellipse cx="164" cy="128" rx="12" ry="26" fill="#58B93C" transform="rotate(-20 164 128)"/>
+      <circle cx="60" cy="52" r="24" fill="#69C24A"/><circle cx="140" cy="52" r="24" fill="#69C24A"/>
+      <circle cx="60" cy="52" r="17" fill="#fff"/><circle cx="140" cy="52" r="17" fill="#fff"/>
+      <circle cx="63" cy="55" r="9" fill="#1E2A16"/><circle cx="137" cy="55" r="9" fill="#1E2A16"/>
+      <circle cx="66" cy="51" r="3" fill="#fff"/><circle cx="140" cy="51" r="3" fill="#fff"/>
+      <path d="M62 118 Q100 148 138 118" stroke="#2E5B1E" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <circle cx="84" cy="106" r="2.6" fill="#2E5B1E"/><circle cx="116" cy="106" r="2.6" fill="#2E5B1E"/>
+      <ellipse cx="48" cy="128" rx="11" ry="6.5" fill="#FF9D9D" opacity=".7"/>
+      <ellipse cx="152" cy="128" rx="11" ry="6.5" fill="#FF9D9D" opacity=".7"/>
+    </symbol>
+
+    <symbol id="bird" viewBox="0 0 210 190">
+      <path d="M44 118 L10 104 L30 132 L6 136 L38 150 Z" fill="#3A86C8"/>
+      <path d="M84 168 L80 186 M116 168 L120 186" stroke="#FF9F1C" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="100" cy="108" rx="62" ry="55" fill="#4FA3E3"/>
+      <ellipse cx="112" cy="126" rx="38" ry="32" fill="#DDF2FF"/>
+      <path d="M92 58 Q84 38 68 36 M104 54 Q104 32 92 24 M116 58 Q124 40 138 38" stroke="#4FA3E3" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <g class="wing"><ellipse cx="84" cy="110" rx="32" ry="21" fill="#2F80C9" transform="rotate(-24 84 110)"/></g>
+      <path d="M156 96 L184 106 L156 118 Q150 106 156 96z" fill="#FF9F1C"/>
+      <circle cx="128" cy="88" r="7.5" fill="#14263A"/><circle cx="131" cy="85" r="2.6" fill="#fff"/>
+      <ellipse cx="140" cy="112" rx="10" ry="6" fill="#FF9D9D" opacity=".8"/>
+    </symbol>
+
+    <symbol id="hedgehog" viewBox="0 0 220 205">
+      <ellipse cx="80" cy="190" rx="20" ry="10" fill="#D9A679"/><ellipse cx="132" cy="190" rx="20" ry="10" fill="#D9A679"/>
+      <path d="M106 12 L120 38 L147 24 L141 54 L170 48 L153 71 L182 79 L159 95 L182 110 L155 120 L167 147 L139 139 L144 168 L118 152 L110 180 L94 154 L68 172 L70 143 L40 152 L52 124 L24 115 L50 101 L27 84 L57 76 L38 53 L67 59 L60 29 L86 42 Z" fill="#7A4A2B"/>
+      <circle cx="66" cy="90" r="13" fill="#FFE3C2"/><circle cx="66" cy="90" r="6" fill="#C98A5A"/>
+      <ellipse cx="106" cy="126" rx="52" ry="46" fill="#FFE3C2"/>
+      <ellipse cx="52" cy="140" rx="11" ry="20" fill="#F2C49B" transform="rotate(20 52 140)"/>
+      <ellipse cx="160" cy="140" rx="11" ry="20" fill="#F2C49B" transform="rotate(-20 160 140)"/>
+      <circle cx="88" cy="118" r="6.5" fill="#2B1A10"/><circle cx="90.5" cy="115.5" r="2.2" fill="#fff"/>
+      <circle cx="124" cy="118" r="6.5" fill="#2B1A10"/><circle cx="126.5" cy="115.5" r="2.2" fill="#fff"/>
+      <ellipse cx="106" cy="136" rx="10" ry="7.5" fill="#6B3F25"/>
+      <path d="M106 143 Q106 152 97 153 M106 143 Q106 152 115 153" stroke="#6B3F25" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="72" cy="134" rx="10" ry="6" fill="#FF9D9D" opacity=".7"/>
+      <ellipse cx="140" cy="134" rx="10" ry="6" fill="#FF9D9D" opacity=".7"/>
+    </symbol>
+
+    <symbol id="sun" viewBox="0 0 170 170">
+      <g class="rays" stroke="#FFB703" stroke-width="11" stroke-linecap="round">
+        <line x1="85" y1="8" x2="85" y2="34"/>
+        <line x1="85" y1="8" x2="85" y2="34" transform="rotate(45 85 85)"/>
+        <line x1="85" y1="8" x2="85" y2="34" transform="rotate(90 85 85)"/>
+        <line x1="85" y1="8" x2="85" y2="34" transform="rotate(135 85 85)"/>
+        <line x1="85" y1="8" x2="85" y2="34" transform="rotate(180 85 85)"/>
+        <line x1="85" y1="8" x2="85" y2="34" transform="rotate(225 85 85)"/>
+        <line x1="85" y1="8" x2="85" y2="34" transform="rotate(270 85 85)"/>
+        <line x1="85" y1="8" x2="85" y2="34" transform="rotate(315 85 85)"/>
+      </g>
+      <circle cx="85" cy="85" r="42" fill="#FFD23F" stroke="#FFB703" stroke-width="4"/>
+      <path d="M66 80 Q72 74 78 80 M92 80 Q98 74 104 80" stroke="#8A5A00" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <path d="M68 96 Q85 110 102 96" stroke="#8A5A00" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="58" cy="93" rx="8" ry="5" fill="#FF9D76" opacity=".8"/>
+      <ellipse cx="112" cy="93" rx="8" ry="5" fill="#FF9D76" opacity=".8"/>
+    </symbol>
+
+    <symbol id="cloud" viewBox="0 0 210 95">
+      <g fill="#ffffff">
+        <ellipse cx="60" cy="62" rx="46" ry="26"/><ellipse cx="108" cy="44" rx="50" ry="34"/>
+        <ellipse cx="156" cy="62" rx="44" ry="24"/><rect x="34" y="56" width="146" height="26" rx="13"/>
+      </g>
+    </symbol>
+
+    <symbol id="tree" viewBox="0 0 170 230">
+      <path d="M74 230 L80 140 L92 140 L98 230 Z" fill="#8B5A34"/>
+      <path d="M86 150 Q60 128 44 124 M86 142 Q112 122 128 118" stroke="#8B5A34" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <circle cx="48" cy="98" r="38" fill="#4CAF50"/><circle cx="122" cy="98" r="38" fill="#43A047"/>
+      <circle cx="85" cy="64" r="48" fill="#66BB6A"/><circle cx="85" cy="112" r="42" fill="#57B25E"/>
+      <circle cx="62" cy="84" r="6" fill="#FF5252"/><circle cx="106" cy="70" r="6" fill="#FF5252"/>
+      <circle cx="118" cy="112" r="6" fill="#FF5252"/><circle cx="72" cy="122" r="6" fill="#FF5252"/>
+    </symbol>
+
+    <symbol id="flower" viewBox="0 0 80 105">
+      <path d="M40 102 Q38 66 40 44" stroke="#2E9E4F" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <ellipse cx="26" cy="80" rx="14" ry="7" fill="#43A047" transform="rotate(-30 26 80)"/>
+      <ellipse cx="55" cy="90" rx="14" ry="7" fill="#43A047" transform="rotate(25 55 90)"/>
+      <g fill="var(--petal,#FF7BAC)">
+        <circle cx="40" cy="16" r="12"/><circle cx="58" cy="28" r="12"/><circle cx="52" cy="46" r="12"/>
+        <circle cx="28" cy="46" r="12"/><circle cx="22" cy="28" r="12"/>
+      </g>
+      <circle cx="40" cy="32" r="11" fill="#FFD23F" stroke="#F4A900" stroke-width="2"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ============ PLAYER ============ -->
+<main class="wrap">
+  <div class="player-card" id="playerCard">
+
+    <div class="stage-shell" id="stageShell">
+      <div class="stage" id="stage">
+
+        <!-- Scene 1: Morning -->
+        <section class="scene scene-morning" aria-label="Сцена 1. Доброе утро в лесу">
+          <div class="sky-decor">
+            <svg class="sun-el"><use href="#sun"/></svg>
+            <svg class="cloud-el c1"><use href="#cloud"/></svg>
+            <svg class="cloud-el c2"><use href="#cloud"/></svg>
+          </div>
+          <svg class="tree-el t-left"><use href="#tree"/></svg>
+          <svg class="tree-el t-right"><use href="#tree"/></svg>
+          <div class="ground"></div>
+          <div class="flower-strip">
+            <svg style="--petal:#FF7BAC"><use href="#flower"/></svg>
+            <svg style="--petal:#B388FF"><use href="#flower"/></svg>
+            <svg style="--petal:#FF5252"><use href="#flower"/></svg>
+            <svg style="--petal:#FFD23F"><use href="#flower"/></svg>
+            <svg style="--petal:#FF7BAC"><use href="#flower"/></svg>
+          </div>
+          <div class="char char-bear pos-center"><div class="enter bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+          <div class="char char-bird pos-right-high"><div class="enter bob-fast"><svg><use href="#bird"/></svg></div><span class="name-tag">Птичка Пи</span></div>
+          <div class="zzz">Z z z</div>
+        </section>
+
+        <!-- Scene 2: Rainbow lost -->
+        <section class="scene scene-lost" aria-label="Сцена 2. Радуга потеряла цвета">
+          <div class="sky-decor">
+            <svg class="sun-el dim"><use href="#sun"/></svg>
+            <svg class="cloud-el c1 grey"><use href="#cloud"/></svg>
+            <svg class="cloud-el c2 grey"><use href="#cloud"/></svg>
+          </div>
+          <svg class="rainbow-lost" viewBox="0 0 600 320" aria-hidden="true">
+            <g fill="none" stroke="#C9D1D9" stroke-width="24" stroke-linecap="round" opacity=".75">
+              <path d="M40 300 A260 260 0 0 1 560 300"/>
+              <path d="M70 300 A230 230 0 0 1 530 300" opacity=".7"/>
+              <path d="M100 300 A200 200 0 0 1 500 300" opacity=".55"/>
+              <path d="M130 300 A170 170 0 0 1 470 300" opacity=".4"/>
+            </g>
+            <text x="300" y="150" text-anchor="middle" class="lost-q">?</text>
+          </svg>
+          <svg class="tree-el t-left"><use href="#tree"/></svg>
+          <div class="ground"></div>
+          <div class="char char-bear pos-left thinking"><div class="enter bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+          <div class="speech-bubble bubble-sad">Ой-ой-ой!<br>Где же цвета?</div>
+        </section>
+
+        <!-- Scene 3: Bunny yellow -->
+        <section class="scene scene-friend" aria-label="Сцена 3. Зайка Мила и жёлтый цвет">
+          <div class="sky-decor">
+            <svg class="sun-el"><use href="#sun"/></svg>
+            <svg class="cloud-el c1"><use href="#cloud"/></svg>
+          </div>
+          <svg class="tree-el t-right"><use href="#tree"/></svg>
+          <div class="ground"></div>
+          <div class="char char-bear pos-left small"><div class="enter bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+          <div class="char char-bunny pos-right hop-on-active"><div class="enter bob"><svg><use href="#bunny"/></svg></div><span class="name-tag">Мила</span></div>
+          <button type="button" class="tap-target tap-balloon" data-taps="3" aria-label="Жёлтый шарик. Нажми три раза">
+            <svg viewBox="0 0 140 190">
+              <ellipse cx="70" cy="62" rx="52" ry="58" fill="#FFD23F"/>
+              <ellipse cx="50" cy="40" rx="14" ry="20" fill="#fff" opacity=".45"/>
+              <path d="M62 118 L70 132 L78 118 Z" fill="#F4A900"/>
+              <path d="M70 132 Q52 152 70 166 Q88 178 76 188" stroke="#8A7A5A" stroke-width="3.5" fill="none"/>
+            </svg>
+          </button>
+        </section>
+
+        <!-- Scene 4: Fox red -->
+        <section class="scene scene-friend" aria-label="Сцена 4. Лисёнок Рыжик и красный цвет">
+          <div class="sky-decor">
+            <svg class="sun-el"><use href="#sun"/></svg>
+            <svg class="cloud-el c2"><use href="#cloud"/></svg>
+          </div>
+          <svg class="tree-el t-left"><use href="#tree"/></svg>
+          <div class="ground"></div>
+          <div class="char char-fox pos-right hop-on-active"><div class="enter bob"><svg><use href="#fox"/></svg></div><span class="name-tag">Рыжик</span></div>
+          <div class="char char-bear pos-left small"><div class="enter bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+          <button type="button" class="tap-target tap-flower-red" data-taps="3" aria-label="Красный цветок. Нажми три раза">
+            <svg viewBox="0 0 150 180">
+              <path d="M75 172 Q72 120 75 84" stroke="#2E9E4F" stroke-width="8" fill="none" stroke-linecap="round"/>
+              <ellipse cx="52" cy="138" rx="24" ry="11" fill="#43A047" transform="rotate(-28 52 138)"/>
+              <ellipse cx="102" cy="150" rx="22" ry="10" fill="#43A047" transform="rotate(24 102 150)"/>
+              <g fill="#FF3B30">
+                <circle cx="75" cy="24" r="21"/><circle cx="106" cy="44" r="21"/><circle cx="97" cy="76" r="21"/>
+                <circle cx="53" cy="76" r="21"/><circle cx="44" cy="44" r="21"/>
+              </g>
+              <circle cx="75" cy="54" r="20" fill="#FFD23F" stroke="#F4A900" stroke-width="3"/>
+              <circle cx="68" cy="50" r="3" fill="#B97900"/><circle cx="82" cy="50" r="3" fill="#B97900"/><circle cx="75" cy="60" r="3" fill="#B97900"/>
+            </svg>
+          </button>
+        </section>
+
+        <!-- Scene 5: Frog green + rain -->
+        <section class="scene scene-friend scene-rain" aria-label="Сцена 5. Лягушонок Ква и зелёный цвет">
+          <div class="sky-decor">
+            <svg class="cloud-el c1 big"><use href="#cloud"/></svg>
+            <svg class="cloud-el c2"><use href="#cloud"/></svg>
+          </div>
+          <div class="rain" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="ground"></div>
+          <div class="char char-frog pos-right hop-on-active"><div class="enter bob"><svg><use href="#frog"/></svg></div><span class="name-tag">Ква</span></div>
+          <div class="char char-bear pos-left small"><div class="enter bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+          <button type="button" class="tap-target tap-leaf" data-taps="3" aria-label="Зелёный листик. Нажми три раза">
+            <svg viewBox="0 0 170 150">
+              <path d="M18 128 Q30 36 152 14 Q158 96 84 132 Q48 148 18 128z" fill="#58B93C"/>
+              <path d="M26 124 Q76 76 146 22" stroke="#2E9E4F" stroke-width="6" fill="none" stroke-linecap="round"/>
+              <path d="M58 100 Q84 96 96 78 M84 84 Q104 84 118 66 M48 112 Q66 116 80 106" stroke="#8ED081" stroke-width="5" fill="none" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </section>
+
+        <!-- Scene 6: Bird blue -->
+        <section class="scene scene-friend" aria-label="Сцена 6. Птичка Пи и синий цвет">
+          <div class="sky-decor">
+            <svg class="sun-el"><use href="#sun"/></svg>
+            <svg class="cloud-el c1"><use href="#cloud"/></svg>
+            <svg class="cloud-el c2"><use href="#cloud"/></svg>
+          </div>
+          <svg class="tree-el t-left"><use href="#tree"/></svg>
+          <div class="ground"></div>
+          <div class="char char-bird big pos-right fly-in"><div class="enter bob-fast"><svg><use href="#bird"/></svg></div><span class="name-tag">Пи</span></div>
+          <div class="char char-bear pos-left small"><div class="enter bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+          <button type="button" class="tap-target tap-feather" data-taps="3" aria-label="Синее пёрышко. Нажми три раза">
+            <svg viewBox="0 0 150 170">
+              <path d="M28 142 Q22 58 96 14 Q128 4 140 10 Q138 70 92 112 Q58 142 28 142z" fill="#4FA3E3"/>
+              <path d="M34 136 Q76 78 132 22" stroke="#DDF2FF" stroke-width="6" fill="none" stroke-linecap="round"/>
+              <path d="M56 108 Q80 104 94 88 M76 86 Q98 82 112 64 M44 122 Q62 124 76 112" stroke="#2F80C9" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path d="M28 142 Q14 158 10 166" stroke="#FF9F1C" stroke-width="6" fill="none" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </section>
+
+        <!-- Scene 7: Hedgehog purple + count 1-5 -->
+        <section class="scene scene-friend" aria-label="Сцена 7. Ёжик Ёня и фиолетовый цвет. Считаем до пяти">
+          <div class="sky-decor">
+            <svg class="sun-el"><use href="#sun"/></svg>
+            <svg class="cloud-el c1"><use href="#cloud"/></svg>
+          </div>
+          <svg class="tree-el t-right"><use href="#tree"/></svg>
+          <div class="ground"></div>
+          <div class="char char-hedgehog pos-right hop-on-active" style="width:26%"><div class="enter bob"><svg><use href="#hedgehog"/></svg></div><span class="name-tag">Ёня</span></div>
+          <div class="char char-bear pos-left small"><div class="enter bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+          <button type="button" class="tap-target tap-flower-purple" data-taps="5" aria-label="Фиолетовый цветок. Нажми пять раз и посчитай">
+            <svg viewBox="0 0 150 175">
+              <path d="M75 168 Q72 118 75 82" stroke="#2E9E4F" stroke-width="8" fill="none" stroke-linecap="round"/>
+              <ellipse cx="52" cy="134" rx="23" ry="11" fill="#43A047" transform="rotate(-28 52 134)"/>
+              <g fill="#9B5DE5">
+                <circle cx="75" cy="22" r="21"/><circle cx="107" cy="43" r="21"/><circle cx="98" cy="75" r="21"/>
+                <circle cx="52" cy="75" r="21"/><circle cx="43" cy="43" r="21"/>
+              </g>
+              <circle cx="75" cy="52" r="19" fill="#FFD23F" stroke="#F4A900" stroke-width="3"/>
+            </svg>
+          </button>
+          <div class="count-stars" aria-hidden="true">
+            <span data-n="1">★</span><span data-n="2">★</span><span data-n="3">★</span><span data-n="4">★</span><span data-n="5">★</span>
+          </div>
+        </section>
+
+        <!-- Scene 8: Rainbow returns -->
+        <section class="scene scene-rainbow" aria-label="Сцена 8. Радуга возвращается">
+          <div class="sky-decor">
+            <svg class="sun-el"><use href="#sun"/></svg>
+            <svg class="cloud-el c1"><use href="#cloud"/></svg>
+            <svg class="cloud-el c2"><use href="#cloud"/></svg>
+          </div>
+          <svg class="rainbow-full" viewBox="0 0 640 330" aria-hidden="true">
+            <g fill="none" stroke-width="26" stroke-linecap="round">
+              <path class="arc a1" d="M35 310 A285 285 0 0 1 605 310" stroke="#FF5757"/>
+              <path class="arc a2" d="M65 310 A255 255 0 0 1 575 310" stroke="#FF9F45"/>
+              <path class="arc a3" d="M95 310 A225 225 0 0 1 545 310" stroke="#FFD23F"/>
+              <path class="arc a4" d="M125 310 A195 195 0 0 1 515 310" stroke="#6BCB5A"/>
+              <path class="arc a5" d="M155 310 A165 165 0 0 1 485 310" stroke="#4FA3E3"/>
+              <path class="arc a6" d="M185 310 A135 135 0 0 1 455 310" stroke="#9B5DE5"/>
+            </g>
+          </svg>
+          <svg class="tree-el t-left"><use href="#tree"/></svg>
+          <svg class="tree-el t-right"><use href="#tree"/></svg>
+          <div class="ground"></div>
+          <div class="char char-bear pos-left celebrate"><div class="enter bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+          <div class="char char-bunny pos-mid celebrate" style="width:19%"><div class="enter bob"><svg><use href="#bunny"/></svg></div><span class="name-tag">Мила</span></div>
+          <div class="char char-fox pos-right celebrate" style="width:21%"><div class="enter bob"><svg><use href="#fox"/></svg></div><span class="name-tag">Рыжик</span></div>
+          <div class="speech-bubble bubble-happy">Ура! Радуга!</div>
+        </section>
+
+        <!-- Scene 9: Dance & song -->
+        <section class="scene scene-dance" aria-label="Сцена 9. Танец и песенка про радугу">
+          <div class="sky-decor">
+            <svg class="sun-el"><use href="#sun"/></svg>
+            <svg class="cloud-el c1"><use href="#cloud"/></svg>
+            <svg class="cloud-el c2"><use href="#cloud"/></svg>
+          </div>
+          <svg class="rainbow-mini-bg" viewBox="0 0 640 330" aria-hidden="true">
+            <g fill="none" stroke-width="24" stroke-linecap="round" opacity=".9">
+              <path d="M35 310 A285 285 0 0 1 605 310" stroke="#FF5757"/>
+              <path d="M65 310 A255 255 0 0 1 575 310" stroke="#FF9F45"/>
+              <path d="M95 310 A225 225 0 0 1 545 310" stroke="#FFD23F"/>
+              <path d="M125 310 A195 195 0 0 1 515 310" stroke="#6BCB5A"/>
+              <path d="M155 310 A165 165 0 0 1 485 310" stroke="#4FA3E3"/>
+              <path d="M185 310 A135 135 0 0 1 455 310" stroke="#9B5DE5"/>
+            </g>
+          </svg>
+          <div class="ground"></div>
+          <div class="lyrics-card" aria-label="Слова песенки">
+            <p class="lyric is-on">Раз, два, три — радуга, свети!</p>
+            <p class="lyric">Жёлтый, красный, зелёный — дальше ты смотри!</p>
+            <p class="lyric">Синий, фиолетовый — другу помоги!</p>
+            <p class="lyric">Хлоп-хлоп, топ-топ — весело пляши!</p>
+          </div>
+          <div class="dance-row">
+            <div class="char dance-char char-bunny" style="--d:.0s"><div class="dance-bob"><svg><use href="#bunny"/></svg></div><span class="name-tag">Мила</span></div>
+            <div class="char dance-char char-bear" style="--d:.15s"><div class="dance-bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+            <div class="char dance-char char-frog" style="--d:.3s"><div class="dance-bob"><svg><use href="#frog"/></svg></div><span class="name-tag">Ква</span></div>
+            <div class="char dance-char char-fox" style="--d:.45s"><div class="dance-bob"><svg><use href="#fox"/></svg></div><span class="name-tag">Рыжик</span></div>
+            <div class="char dance-char char-bird" style="--d:.6s"><div class="dance-bob"><svg><use href="#bird"/></svg></div><span class="name-tag">Пи</span></div>
+            <div class="char dance-char char-hedgehog" style="--d:.75s"><div class="dance-bob"><svg><use href="#hedgehog"/></svg></div><span class="name-tag">Ёня</span></div>
+          </div>
+          <div class="confetti-box" aria-hidden="true"></div>
+        </section>
+
+        <!-- Scene 10: Ending -->
+        <section class="scene scene-ending" aria-label="Сцена 10. Пока-пока">
+          <div class="sky-decor">
+            <svg class="sun-el"><use href="#sun"/></svg>
+            <svg class="cloud-el c1"><use href="#cloud"/></svg>
+            <svg class="cloud-el c2"><use href="#cloud"/></svg>
+          </div>
+          <svg class="rainbow-mini-bg" viewBox="0 0 640 330" aria-hidden="true">
+            <g fill="none" stroke-width="24" stroke-linecap="round" opacity=".85">
+              <path d="M35 310 A285 285 0 0 1 605 310" stroke="#FF5757"/>
+              <path d="M65 310 A255 255 0 0 1 575 310" stroke="#FF9F45"/>
+              <path d="M95 310 A225 225 0 0 1 545 310" stroke="#FFD23F"/>
+              <path d="M125 310 A195 195 0 0 1 515 310" stroke="#6BCB5A"/>
+              <path d="M155 310 A165 165 0 0 1 485 310" stroke="#4FA3E3"/>
+              <path d="M185 310 A135 135 0 0 1 455 310" stroke="#9B5DE5"/>
+            </g>
+          </svg>
+          <div class="ground"></div>
+          <div class="char char-bear pos-left celebrate"><div class="enter bob"><svg><use href="#bear"/></svg></div><span class="name-tag">Топа</span></div>
+          <div class="char char-bunny pos-mid celebrate" style="width:19%"><div class="enter bob"><svg><use href="#bunny"/></svg></div><span class="name-tag">Мила</span></div>
+          <div class="char char-hedgehog pos-right celebrate" style="width:23%"><div class="enter bob"><svg><use href="#hedgehog"/></svg></div><span class="name-tag">Ёня</span></div>
+          <div class="end-card">
+            <div class="end-title">КОНЕЦ</div>
+            <p>Пока-пока!<br><span>До новых встреч!</span></p>
+            <button type="button" class="btn btn-replay" id="replayBtn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" fill="currentColor"/></svg>
+              Смотреть ещё раз
+            </button>
+          </div>
+        </section>
+
+        <!-- Overlays on stage -->
+        <div class="top-bar">
+          <div class="film-title">Топа и потерянная радуга</div>
+          <div class="color-progress" id="colorProgress" aria-label="Собранные цвета радуги">
+            <span class="cdot" data-color="yellow" title="Жёлтый"></span>
+            <span class="cdot" data-color="red" title="Красный"></span>
+            <span class="cdot" data-color="green" title="Зелёный"></span>
+            <span class="cdot" data-color="blue" title="Синий"></span>
+            <span class="cdot" data-color="purple" title="Фиолетовый"></span>
+          </div>
+        </div>
+
+        <div class="count-pop" id="countPop" aria-hidden="true">РАЗ!</div>
+        <div class="hint-pill" id="hintPill">Нажимай на шарик!</div>
+
+        <div class="caption-bar">
+          <div class="color-word" id="colorWord">ЖЁЛТЫЙ</div>
+          <p class="caption-text" id="captionText">Доброе утро! Солнышко проснулось…</p>
+        </div>
+
+        <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+
+        <!-- Title screen -->
+        <div class="title-screen" id="titleScreen">
+          <div class="title-text">
+            <div class="title-badge">Мультик для самых маленьких · 2–5 лет</div>
+            <h1>Топа и потерянная радуга</h1>
+            <p>Мишка Топа потерял все цвета радуги! Помоги ему и его друзьям: зайке, лисёнку, лягушонку, птичке и ёжику — вернуть радуге краски. Будем считать до пяти, учить цвета и танцевать!</p>
+            <div class="title-chips">
+              <span>Цвета радуги</span><span>Счёт 1–5</span><span>Песенка</span><span>Нажимай и играй</span>
+            </div>
+            <button type="button" class="btn btn-play-big" id="bigPlayBtn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+              Смотреть мультик
+            </button>
+            <div class="title-meta">Длительность — около 4 минут · Со звуком веселее!</div>
+          </div>
+          <div class="title-poster">
+            <img src="assets/poster.jpg" alt="Мишка Топа с друзьями под радугой">
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls" role="group" aria-label="Управление мультфильмом">
+      <button type="button" class="btn btn-icon" id="prevBtn" aria-label="Предыдущая сцена">
+        <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg>
+      </button>
+      <button type="button" class="btn btn-main" id="playBtn" aria-label="Играть или пауза">
+        <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+        <span id="playLabel">Смотреть</span>
+      </button>
+      <button type="button" class="btn btn-icon" id="nextBtn" aria-label="Следующая сцена">
+        <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z" fill="currentColor"/></svg>
+      </button>
+      <span class="controls-sep"></span>
+      <button type="button" class="btn btn-toggle is-on" id="voiceBtn" aria-pressed="true">Голос</button>
+      <button type="button" class="btn btn-toggle is-on" id="musicBtn" aria-pressed="true">Музыка</button>
+      <button type="button" class="btn btn-toggle" id="fsBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z" fill="currentColor"/></svg>
+        <span>Полный экран</span>
+      </button>
+    </div>
+
+    <nav class="chapters" id="chapters" aria-label="Сцены мультфильма"></nav>
+  </div>
+
+  <!-- For parents -->
+  <section class="parents">
+    <h2>Для родителей</h2>
+    <div class="parents-grid">
+      <article class="info-card">
+        <h3>О чём мультик?</h3>
+        <p>Мишка Топа просыпается и обнаруживает, что радуга потеряла все цвета. Один за другим к нему приходят друзья и приносят по одному цвету. Вместе они возвращают радуге краски и устраивают весёлый танец.</p>
+        <p>Это добрая история без конфликтов и страшных моментов — только помощь, дружба и радость.</p>
+      </article>
+      <article class="info-card">
+        <h3>Чему учится малыш?</h3>
+        <ul>
+          <li><strong>Цвета:</strong> жёлтый, красный, зелёный, синий и фиолетовый — каждый с ярким предметом-другом.</li>
+          <li><strong>Счёт:</strong> повторяем «раз, два, три» в каждой сцене и считаем до пяти с ёжиком.</li>
+          <li><strong>Речь:</strong> короткие фразы, повторы и песенка помогают запоминать слова.</li>
+          <li><strong>Дружба:</strong> герои помогают друг другу — важный первый социальный урок.</li>
+        </ul>
+      </article>
+      <article class="info-card">
+        <h3>Как смотреть?</h3>
+        <ul>
+          <li>Нажимайте на подсвеченные предметы — шарик, цветок, листик, пёрышко: малыш услышит счёт и увидит, как радуется герой.</li>
+          <li>Если просто смотреть, мультик идёт сам — удобно на телевизоре или планшете.</li>
+          <li>Голос и музыку можно выключить кнопками под экраном.</li>
+          <li>В конце — песенка про радугу: хлопайте и танцуйте вместе!</li>
+        </ul>
+      </article>
+    </div>
+    <p class="parents-note">Совет: после просмотра можно повторить цвета вокруг дома: «Посмотри, что жёлтое? А красное?» — это отличное продолжение игры.</p>
+  </section>
+
+  <footer class="footer">«Топа и потерянная радуга» — интерактивный мультфильм для самых маленьких. Сделано с любовью.</footer>
+</main>
+
+<script src="js/app.js"></script>
+</body>
+</html>
