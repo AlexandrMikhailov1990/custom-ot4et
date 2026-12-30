@@ -577,6 +577,8 @@ final class RTMPClient {
 
         header.isExtended = fmt < 3 && header.field24 == 0xFF_FFFF
         if header.isExtended {
+            // Расширенный timestamp мог ещё не прийти (разбивка по TCP-пакетам) — ждём.
+            guard bytes.count >= index + fieldLength + 4 else { return nil }
             let extOffset = index + fieldLength
             header.extendedTimestamp = UInt32(bytes[extOffset]) << 24
                 | UInt32(bytes[extOffset + 1]) << 16
@@ -593,7 +595,7 @@ final class RTMPClient {
         switch typeId {
         case 1: // Set Chunk Size
             if payload.count >= 4 {
-                inboundChunkSize = Int(payload.uint32BigEndian)
+                inboundChunkSize = min(16 * 1024 * 1024, max(1, Int(payload.uint32BigEndian)))
             }
         case 4: // User Control
             break
@@ -618,7 +620,8 @@ final class RTMPClient {
             }
         case .createStreamSent:
             if name == "_result" {
-                if values.count > 3, let id = values[3].numberValue {
+                if values.count > 3, let id = values[3].numberValue,
+                   id > 0, id <= Double(UInt32.max) {
                     streamID = UInt32(id)
                 }
                 sendPublishCommandLocked()
