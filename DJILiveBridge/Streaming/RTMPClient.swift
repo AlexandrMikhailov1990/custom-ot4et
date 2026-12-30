@@ -723,29 +723,31 @@ final class RTMPRelayServer {
 
     func start() {
         queue.async { [weak self] in
-            guard let self, self.listener == nil else { return }
-            let params: NWParameters = NWParameters(tls: nil, tcp: NWProtocolTCP.Options())
+            guard let self else { return }
+            guard self.listener == nil else { return }
+            let tcpOptions = NWProtocolTCP.Options()
+            let params: NWParameters = NWParameters(tls: nil, tcp: tcpOptions)
             guard let port = NWEndpoint.Port(rawValue: Self.port) else {
                 AppLogger.shared.log("Релей RTMP: некорректный порт \(Self.port)", category: "rtmp")
                 self.onError?("Не удалось поднять локальный RTMP-релей")
                 return
             }
-            let newListener: NWListener
+            let createdListener: NWListener
             do {
-                newListener = try NWListener(port: port, using: params)
+                createdListener = try NWListener(port: port, using: params)
             } catch {
                 AppLogger.shared.log("Релей RTMP: не удалось создать listener на порту \(Self.port)", category: "rtmp")
                 self.onError?("Не удалось поднять локальный RTMP-релей")
                 return
             }
-            self.listener = newListener
-            newListener.stateUpdateHandler = { [weak self] state in
+            self.listener = createdListener
+            createdListener.stateUpdateHandler = { [weak self] state in
                 self?.handleListenerState(state)
             }
-            newListener.newConnectionHandler = { [weak self] conn in
+            createdListener.newConnectionHandler = { [weak self] conn in
                 self?.acceptLocked(conn)
             }
-            newListener.start(queue: self.queue)
+            createdListener.start(queue: self.queue)
         }
     }
 
