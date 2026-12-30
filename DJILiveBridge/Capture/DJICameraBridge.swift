@@ -125,6 +125,7 @@ final class DJIBLESession: NSObject, ObservableObject {
     private var connectedModel: String?
     private var pairedOnce = false
     private var deviceNameByID: [UUID: String] = [:]
+    private var modelByID: [UUID: String] = [:]
 
     private var charFFF3: CBCharacteristic?
     private var charFFF4: CBCharacteristic?
@@ -317,6 +318,10 @@ final class DJIBLESession: NSObject, ObservableObject {
         self.peripheral = peripheral
         peripheral.delegate = self
         let name = deviceNameByID[peripheral.identifier] ?? peripheral.name ?? "камера DJI"
+        // Без этого needsStartConfirmationStep/needsConfigureStep всегда видят nil,
+        // и Pocket 3 никогда не получает start-подтверждение RTMP (0xEAC9).
+        self.connectedModel = modelByID[peripheral.identifier]
+            ?? DJIModelIdentifier.modelName(deviceName: peripheral.name ?? "")
         setPhaseLocked(.connecting(device: name))
         central?.connect(peripheral, options: nil)
         AppLogger.shared.log("BLE connect к \(name)", category: "dji")
@@ -406,6 +411,7 @@ final class DJIBLESession: NSObject, ObservableObject {
             if DJIModelIdentifier.needsStartConfirmationStep(modelName: self.connectedModel) {
                 // Pocket 3: ответ на 0x08/0x78 означает лишь «URL принят».
                 // Реальное открытие RTMP-сокета — после отдельной start-команды 0x02/0x8E (0xEAC9).
+                AppLogger.shared.log("Pocket 3: отправляю отдельное подтверждение запуска RTMP (0xEAC9)", category: "dji")
                 self.sendStepLocked(packet: DJICommands.startStreaming(), step: "Подтверждение запуска RTMP") { [weak self] in
                     self?.finishStreamStartLocked()
                 }
@@ -614,6 +620,7 @@ extension DJIBLESession: CBCentralManagerDelegate {
         }
         guard let model else { return }
         deviceNameByID[peripheral.identifier] = name
+        modelByID[peripheral.identifier] = model
         let info = DJIDeviceInfo(id: peripheral.identifier, name: name, model: model, rssi: RSSI.intValue)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -630,6 +637,7 @@ extension DJIBLESession: CBCentralManagerDelegate {
            wantsID == nil || wantsID == peripheral.identifier {
             peripheral.delegate = self
             self.peripheral = peripheral
+            self.connectedModel = model
             stopScanLocked()
             setPhaseLocked(.connecting(device: name))
             central.connect(peripheral, options: nil)

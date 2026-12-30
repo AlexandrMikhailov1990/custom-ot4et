@@ -24,7 +24,7 @@ enum Platform: String, CaseIterable, Identifiable, Codable, Hashable {
         switch self {
         case .twitch:
             // Ingest Twitch. Регион можно поменять вручную.
-            return "rtmp://iad.contribute.live-video.net/app"
+            return "rtmp://ingest.global-contribute.live-video.net/app"
         case .youtube:
             // RTMPS поддерживается собственным TLS-транспортом (Network.framework).
             return "rtmps://a.rtmp.youtube.com/live2"
@@ -38,7 +38,7 @@ enum Platform: String, CaseIterable, Identifiable, Codable, Hashable {
 
     var baseURLPlaceholder: String {
         switch self {
-        case .twitch: return "rtmp://iad.contribute.live-video.net/app"
+        case .twitch: return "rtmp://ingest.global-contribute.live-video.net/app"
         case .youtube: return "rtmps://a.rtmp.youtube.com/live2"
         case .vk: return "rtmp://… (из Студии VK Видео)"
         case .custom: return "rtmp://my.server/live"

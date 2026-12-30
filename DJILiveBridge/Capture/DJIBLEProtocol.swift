@@ -272,14 +272,17 @@ enum DJIModelIdentifier {
     /// без него Pocket 3 подтверждает приём URL, но RTMP-соединение не открывает.
     static func needsStartConfirmationStep(modelName: String?) -> Bool {
         guard let modelName else { return false }
-        return modelName.contains("Pocket 3") || modelName.contains("Pocket3")
+        // Любой Pocket: имя может прийти из BLE advertisement в разном регистре/записи.
+        return modelName.lowercased().contains("pocket")
     }
 
     /// Модели, которым после Wi-Fi шага нужен configure-шаг стабилизации.
     static func needsConfigureStep(modelName: String?) -> Bool {
         guard let modelName else { return false }
-        return modelName.contains("Action 4") || modelName.contains("Action 5")
-            || modelName.contains("Action 6")
+        let lowered = modelName.lowercased()
+        return lowered.contains("action 4") || lowered.contains("action4")
+            || lowered.contains("action 5") || lowered.contains("action5")
+            || lowered.contains("action 6") || lowered.contains("action6")
     }
 }
 

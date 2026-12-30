@@ -94,12 +94,15 @@ final class DJIBLETests: XCTestCase {
         XCTAssertTrue(DJIModelIdentifier.needsConfigureStep(modelName: "Osmo Action 6"))
         XCTAssertFalse(DJIModelIdentifier.needsConfigureStep(modelName: "Osmo Action 3"))
         XCTAssertFalse(DJIModelIdentifier.needsConfigureStep(modelName: "Osmo Pocket 3"))
+        XCTAssertTrue(DJIModelIdentifier.needsConfigureStep(modelName: "osmo action4"))
         XCTAssertFalse(DJIModelIdentifier.needsConfigureStep(modelName: nil))
     }
 
     func testStartConfirmationOnlyForPocket3() {
         XCTAssertTrue(DJIModelIdentifier.needsStartConfirmationStep(modelName: "Osmo Pocket 3"))
         XCTAssertTrue(DJIModelIdentifier.needsStartConfirmationStep(modelName: "Osmo Pocket3"))
+        XCTAssertTrue(DJIModelIdentifier.needsStartConfirmationStep(modelName: "osmo pocket 3"))
+        XCTAssertTrue(DJIModelIdentifier.needsStartConfirmationStep(modelName: "POCKET3"))
         XCTAssertFalse(DJIModelIdentifier.needsStartConfirmationStep(modelName: "Osmo Action 4"))
         XCTAssertFalse(DJIModelIdentifier.needsStartConfirmationStep(modelName: "Osmo Action 3"))
         XCTAssertFalse(DJIModelIdentifier.needsStartConfirmationStep(modelName: nil))
