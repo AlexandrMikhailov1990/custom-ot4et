@@ -170,7 +170,8 @@ final class RTMPClient {
             guard let self else { return }
             switch newState {
             case .ready:
-                self.connectWatchdog?.cancel()
+                // Watchdog подключения НЕ отменяем: он страхует фазы handshake/connect/
+                // createStream (срабатывает сам, если фаза к этому моменту ещё «до эфира»).
                 if self.phase == .tcpConnecting {
                     self.sendHandshakeLocked()
                 }
