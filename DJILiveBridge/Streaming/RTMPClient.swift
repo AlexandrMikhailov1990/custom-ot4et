@@ -726,29 +726,22 @@ final class RTMPRelayServer {
             guard let self, self.listener == nil else { return }
             let params = NWParameters(tls: nil, tcp: NWProtocolTCP.Options())
             let port = NWEndpoint.Port(rawValue: Self.port)
-            guard let listener = try? NWListener(port: port, using: params) else {
+            let newListener: NWListener
+            do {
+                newListener = try NWListener(port: port, using: params)
+            } catch {
                 AppLogger.shared.log("Релей RTMP: не удалось создать listener на порту \(Self.port)", category: "rtmp")
                 self.onError?("Не удалось поднять локальный RTMP-релей")
                 return
             }
-            self.listener = listener
-            listener.stateUpdateHandler = { [weak self] (state: NWListener.State) in
-                guard let self else { return }
-                switch state {
-                case .ready:
-                    AppLogger.shared.log("Релей RTMP готов (порт \(Self.port)), ждём камеру…", category: "rtmp")
-                case .failed(let error):
-                    AppLogger.shared.log("Релей RTMP: listener ошибка \(error.localizedDescription)", category: "rtmp")
-                    let message: String = error.localizedDescription
-                    self.onError?("Локальный релей RTMP недоступен: \(message)")
-                default:
-                    break
-                }
+            self.listener = newListener
+            newListener.stateUpdateHandler = { [weak self] state in
+                self?.handleListenerState(state)
             }
-            listener.newConnectionHandler = { [weak self] (conn: NWConnection) in
+            newListener.newConnectionHandler = { [weak self] conn in
                 self?.acceptLocked(conn)
             }
-            listener.start(queue: self.queue)
+            newListener.start(queue: self.queue)
         }
     }
 
@@ -773,23 +766,39 @@ final class RTMPRelayServer {
         }
         connection = conn
         resetParserLocked()
-        conn.stateUpdateHandler = { [weak self] (state: NWConnection.State) in
-            guard let self else { return }
-            switch state {
-            case .ready:
-                AppLogger.shared.log("Релей RTMP: камера подключилась", category: "rtmp")
-                self.receiveLocked()
-            case .failed(let error):
-                let message: String = error.localizedDescription
-                AppLogger.shared.log("Релей RTMP: соединение закрыто (\(message))", category: "rtmp")
-                self.teardownConnectionLocked()
-            case .cancelled:
-                self.teardownConnectionLocked()
-            default:
-                break
-            }
+        conn.stateUpdateHandler = { [weak self] state in
+            self?.handleConnectionState(state)
         }
         conn.start(queue: queue)
+    }
+
+    private func handleListenerState(_ state: NWListener.State) {
+        switch state {
+        case .ready:
+            AppLogger.shared.log("Релей RTMP готов (порт \(Self.port)), ждём камеру…", category: "rtmp")
+        case .failed(let error):
+            let message: String = error.localizedDescription
+            AppLogger.shared.log("Релей RTMP: listener ошибка \(message)", category: "rtmp")
+            onError?("Локальный релей RTMP недоступен: \(message)")
+        default:
+            break
+        }
+    }
+
+    private func handleConnectionState(_ state: NWConnection.State) {
+        switch state {
+        case .ready:
+            AppLogger.shared.log("Релей RTMP: камера подключилась", category: "rtmp")
+            receiveLocked()
+        case .failed(let error):
+            let message: String = error.localizedDescription
+            AppLogger.shared.log("Релей RTMP: соединение закрыто (\(message))", category: "rtmp")
+            teardownConnectionLocked()
+        case .cancelled:
+            teardownConnectionLocked()
+        default:
+            break
+        }
     }
 
     private func teardownConnectionLocked() {
@@ -1007,7 +1016,10 @@ final class RTMPRelayServer {
 
     private func handleCommandLocked(_ values: [AMF0Value]) {
         guard let name = values.first?.stringValue else { return }
-        let transaction = values.count > 1 ? (values[1].numberValue ?? 0) : 0
+        var transaction = 0.0
+        if values.count > 1, let value = values[1].numberValue {
+            transaction = value
+        }
         switch name {
         case "connect":
             // Сначала размер чанка и окно подтверждений, затем _result.
