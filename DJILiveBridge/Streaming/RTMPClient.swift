@@ -725,7 +725,11 @@ final class RTMPRelayServer {
         queue.async { [weak self] in
             guard let self, self.listener == nil else { return }
             let params: NWParameters = NWParameters(tls: nil, tcp: NWProtocolTCP.Options())
-            let port: NWEndpoint.Port = NWEndpoint.Port(rawValue: Self.port)
+            guard let port = NWEndpoint.Port(rawValue: Self.port) else {
+                AppLogger.shared.log("Релей RTMP: некорректный порт \(Self.port)", category: "rtmp")
+                self.onError?("Не удалось поднять локальный RTMP-релей")
+                return
+            }
             let newListener: NWListener
             do {
                 newListener = try NWListener(port: port, using: params)
