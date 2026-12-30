@@ -834,7 +834,9 @@ final class RTMPRelayServer {
             // S0 + S1 (время 0, резерв 0, случайные байты) + S2 (эхо C1 целиком).
             var reply = Data([0x03])
             reply.append(contentsOf: [0, 0, 0, 0, 0, 0, 0, 0])
-            reply.append(Data((0..<1528).map { _ in UInt8.random(in: 0...255) }))
+            for _ in 0..<1528 {
+                reply.append(UInt8.random(in: 0...255))
+            }
             reply.append(c1)
             sendRawLocked(reply)
             AppLogger.shared.log("Релей RTMP: handshake завершён", category: "rtmp")
@@ -1007,29 +1009,27 @@ final class RTMPRelayServer {
             // Сначала размер чанка и окно подтверждений, затем _result.
             sendMessageLocked(typeId: 1, payload: Data(UInt32(32768).bigEndianAMFBytes), csid: 2, streamId: 0, timestampMs: 0)
             sendMessageLocked(typeId: 5, payload: Data(UInt32(2_500_000).bigEndianAMFBytes), csid: 2, streamId: 0, timestampMs: 0)
-            let payload = AMF0Value.encodeCommand(name: "_result", transaction: transaction, args: [
-                .null,
-                .object([
-                    ("level", .string("status")),
-                    ("code", .string("NetConnection.Connect.Success")),
-                    ("description", .string("Connection succeeded.")),
-                    ("capabilities", .number(239)),
-                    ("objectEncoding", .number(0)),
-                ]),
-            ])
+            let info: [(String, AMF0Value)] = [
+                ("level", .string("status")),
+                ("code", .string("NetConnection.Connect.Success")),
+                ("description", .string("Connection succeeded.")),
+                ("capabilities", .number(239)),
+                ("objectEncoding", .number(0)),
+            ]
+            let connectArgs: [AMF0Value] = [.null, .object(info)]
+            let payload = AMF0Value.encodeCommand(name: "_result", transaction: transaction, args: connectArgs)
             sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 0, timestampMs: 0)
         case "createStream":
             let payload = AMF0Value.encodeCommand(name: "_result", transaction: transaction, args: [.null, .number(1)])
             sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 0, timestampMs: 0)
         case "publish", "FCpublish":
-            let payload = AMF0Value.encodeCommand(name: "onStatus", transaction: 0, args: [
-                .null,
-                .object([
-                    ("level", .string("status")),
-                    ("code", .string("NetStream.Publish.Start")),
-                    ("description", .string("Publishing.")),
-                ]),
-            ])
+            let info: [(String, AMF0Value)] = [
+                ("level", .string("status")),
+                ("code", .string("NetStream.Publish.Start")),
+                ("description", .string("Publishing.")),
+            ]
+            let publishArgs: [AMF0Value] = [.null, .object(info)]
+            let payload = AMF0Value.encodeCommand(name: "onStatus", transaction: 0, args: publishArgs)
             sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 1, timestampMs: 0)
             if !published {
                 published = true
