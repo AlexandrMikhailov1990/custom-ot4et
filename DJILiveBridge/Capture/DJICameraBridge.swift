@@ -133,6 +133,9 @@ final class DJIBLESession: NSObject, ObservableObject {
     private var rxBuffer: [UInt8] = []
     /// Последний залогированный уровень батареи (Push Info приходит часто — не спамим журнал).
     private var lastLoggedBatteryLevel: Int = -1
+    /// Виденные виды пакетов камеры (cmdSet/cmdID/flags) — рутинные Push-пакеты
+    /// не логируем повторно, иначе флуд вытесняет начало сессии из журнала.
+    private var seenPacketKeys: Set<String> = []
 
     private static func hexString(_ bytes: ArraySlice<UInt8>) -> String {
         bytes.map { String(format: "%02x", Int($0)) }.joined()
@@ -414,17 +417,21 @@ final class DJIBLESession: NSObject, ObservableObject {
             bitrateKbps: params.bitrateKbps)
         // URL содержит стрим-ключ — в лог только редуцированный вид.
         AppLogger.shared.log("RTMP-старт с камеры → \(AppLogger.redacted(urlString: params.url.absoluteString))", category: "dji")
+        // Структура URL без ключа: схема/хост/порт/полная длина — подтверждение,
+        // что ключ дописан и схема (rtmp vs rtmps) та, что выбрана в настройках.
+        AppLogger.shared.log("RTMP URL для камеры: scheme=\(params.url.scheme ?? "?") host=\(params.url.host ?? "?") port=\(params.url.port ?? 0) длина=\(params.url.absoluteString.count)", category: "dji")
         sendStepLocked(packet: packet, step: "Запуск RTMP с камеры") { [weak self] in
             guard let self else { return }
-            if DJIModelIdentifier.needsStartConfirmationStep(modelName: self.connectedModel) {
-                // Pocket 3: ответ на 0x08/0x78 означает лишь «URL принят».
-                // Реальное открытие RTMP-сокета — после отдельной start-команды 0x02/0x8E (0xEAC9).
-                AppLogger.shared.log("Pocket 3: отправляю отдельное подтверждение запуска RTMP (0xEAC9)", category: "dji")
-                self.sendStepLocked(packet: DJICommands.startStreaming(), step: "Подтверждение запуска RTMP") { [weak self] in
-                    self?.finishStreamStartLocked()
-                }
-            } else {
-                self.finishStreamStartLocked()
+            // Ответ на 0x08/0x78 означает лишь «URL принят»: реальное открытие
+            // RTMP-сокета и переход из «Подготовка к трансляции» в LIVE — после
+            // отдельной start-команды 0x02/0x8E (seq 0xEAC9, последний байт payload 0x01).
+            // Для Pocket 3 это было известно давно; Action 5 Pro без этого шага
+            // зависает в «подготовке» — upstream лично тестировал только Action 4
+            // и шаг не шлёт, поэтому раньше мы его для Action пропускали.
+            // Теперь шлём для всех моделей.
+            AppLogger.shared.log("Отправляю отдельное подтверждение запуска RTMP (0xEAC9)", category: "dji")
+            self.sendStepLocked(packet: DJICommands.startStreaming(), step: "Подтверждение запуска RTMP") { [weak self] in
+                self?.finishStreamStartLocked()
             }
         }
     }
