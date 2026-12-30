@@ -148,6 +148,11 @@ final class DJIBLESession: NSObject, ObservableObject {
     private var pendingCmdSet: UInt8 = 0
     private var pendingCmdID: UInt8 = 0
     private var pendingAttempts = 0
+    /// Таймаут/лимит попыток ТЕКУЩЕГО шага (RTMP-старт ждёт дольше: камера может
+    /// несколько секунд устанавливать соединение, и перепосыл команды может
+    /// сбить уже идущее подключение).
+    private var pendingStepTimeout: TimeInterval = 5
+    private var pendingMaxAttempts: Int = 3
     private var pendingTimeoutItem: DispatchWorkItem?
     private var pendingStepName = ""
     private var onAck: (() -> Void)?
@@ -392,10 +397,19 @@ final class DJIBLESession: NSObject, ObservableObject {
         setPhaseLocked(.wifiSetup)
         sendStepLocked(packet: DJICommands.wifiConnect(ssid: wifiSSID, password: wifiPassword), step: "Подключение камеры к Wi-Fi") { [weak self] in
             guard let self else { return }
-            if DJIModelIdentifier.needsConfigureStep(modelName: self.connectedModel) {
-                self.stepConfigureLocked()
-            } else {
-                self.stepStartRTMPLocked()
+            // ACK Wi-Fi-шага означает «реквизиты приняты, подключаюсь», а не
+            // «сеть готова»: ассоциация и DHCP (особенно у точки доступа iPhone)
+            // занимают секунды. Если сразу дать RTMP-старт, камера открывает
+            // сокет без маршрута, молча остаётся без трансляции и при этом
+            // показывает LIVE. Даём сети устояться перед следующими шагами.
+            AppLogger.shared.log("Ждём 5 c, пока камера получит сеть (Wi-Fi/DHCP)…", category: "dji")
+            self.bleQueue.asyncAfter(deadline: .now() + 5) { [weak self] in
+                guard let self else { return }
+                if DJIModelIdentifier.needsConfigureStep(modelName: self.connectedModel) {
+                    self.stepConfigureLocked()
+                } else {
+                    self.stepStartRTMPLocked()
+                }
             }
         }
     }
@@ -420,7 +434,11 @@ final class DJIBLESession: NSObject, ObservableObject {
         // Структура URL без ключа: схема/хост/порт/полная длина — подтверждение,
         // что ключ дописан и схема (rtmp vs rtmps) та, что выбрана в настройках.
         AppLogger.shared.log("RTMP URL для камеры: scheme=\(params.url.scheme ?? "?") host=\(params.url.host ?? "?") port=\(params.url.port ?? 0) длина=\(params.url.absoluteString.count)", category: "dji")
-        sendStepLocked(packet: packet, step: "Запуск RTMP с камеры") { [weak self] in
+        // Камера на принятие RTMP-команды может отвечать не сразу: несколько
+        // секунд она устанавливает соединение (DNS+TCP через точку доступа).
+        // Перепосыл команды в этот момент может сбить уже идущее подключение,
+        // поэтому здесь длинный таймаут и всего один повтор.
+        sendStepLocked(packet: packet, step: "Запуск RTMP с камеры", timeout: 15, maxAttempts: 2) { [weak self] in
             guard let self else { return }
             // Ответ на 0x08/0x78 означает лишь «URL принят»: реальное открытие
             // RTMP-сокета и переход из «Подготовка к трансляции» в LIVE — после
@@ -447,13 +465,15 @@ final class DJIBLESession: NSObject, ObservableObject {
 
     // MARK: Отправка с ретраями и таймаутом
 
-    private func sendStepLocked(packet: DUMLPacket, step: String, onAck: @escaping () -> Void) {
+    private func sendStepLocked(packet: DUMLPacket, step: String, timeout: TimeInterval = 5, maxAttempts: Int = 3, onAck: @escaping () -> Void) {
         pendingPacket = packet
         pendingExpectedSeq = packet.sequence
         pendingCmdSet = packet.cmdSet
         pendingCmdID = packet.cmdID
         pendingStepName = step
         pendingAttempts = 0
+        pendingStepTimeout = timeout
+        pendingMaxAttempts = maxAttempts
         self.onAck = onAck
         onFailure = { [weak self] error in
             guard let self else { return }
@@ -467,11 +487,12 @@ final class DJIBLESession: NSObject, ObservableObject {
 
     private func scheduleRetryLocked() {
         pendingTimeoutItem?.cancel()
-        // Камера Action может переключать режимы медленно — таймаут шага 5 c, до 3 попыток.
+        // Камера Action может переключать режимы медленно — таймаут шага 5 c, до 3 попыток
+        // (у RTMP-старта — свои значения из sendStepLocked).
         let item = DispatchWorkItem { [weak self] in
             guard let self, let packet = self.pendingPacket else { return }
             self.pendingAttempts += 1
-            if self.pendingAttempts >= 3 {
+            if self.pendingAttempts >= self.pendingMaxAttempts {
                 let step = self.pendingStepName
                 let failure = self.onFailure
                 self.clearPendingLocked()
@@ -482,13 +503,13 @@ final class DJIBLESession: NSObject, ObservableObject {
                 }
                 return
             }
-            AppLogger.shared.log("Нет ответа камеры на «\(self.pendingStepName)», повтор \(self.pendingAttempts + 1)/3", category: "dji")
+            AppLogger.shared.log("Нет ответа камеры на «\(self.pendingStepName)», повтор \(self.pendingAttempts + 1)/\(self.pendingMaxAttempts)", category: "dji")
             self.writeCharIndex += 1
             self.writeLocked(packet.encoded())
             self.scheduleRetryLocked()
         }
         pendingTimeoutItem = item
-        bleQueue.asyncAfter(deadline: .now() + 5, execute: item)
+        bleQueue.asyncAfter(deadline: .now() + pendingStepTimeout, execute: item)
     }
 
     private func clearPendingLocked() {
