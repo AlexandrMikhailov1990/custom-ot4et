@@ -323,18 +323,20 @@ final class RTMPClient {
         let payload = AMF0Value.encodeCommand(name: "connect", transaction: 0, args: [.object(options)])
         let hex = payload.map { String(format: "%02x", $0) }.joined()
         AppLogger.shared.log("[\(label)] connect payload (\(payload.count) B): \(hex)", category: "rtmp")
-        sendMessageLocked(typeId: 20, payload: payload, csid: 3, streamId: 0, timestampMs: 0)
+        // Invoke-команды ffmpeg/librtmp шлют на chunk stream 8; Twitch на csid 3
+        // соединение после connect просто закрывает.
+        sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 0, timestampMs: 0)
     }
 
     private func sendCreateStreamCommandLocked() {
         let payload = AMF0Value.encodeCommand(name: "createStream", transaction: 0, args: [.null])
-        sendMessageLocked(typeId: 20, payload: payload, csid: 3, streamId: 0, timestampMs: 0)
+        sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 0, timestampMs: 0)
     }
 
     private func sendPublishCommandLocked() {
         let payload = AMF0Value.encodeCommand(name: "publish", transaction: 0,
                                               args: [.null, .string(streamKey), .string("live")])
-        sendMessageLocked(typeId: 20, payload: payload, csid: 3, streamId: streamID, timestampMs: 0)
+        sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: streamID, timestampMs: 0)
         // Некоторые серверы не шлют NetStream.Publish.Start — watchdog всё равно переводит в эфир.
         publishWatchdog?.cancel()
         let item = DispatchWorkItem { [weak self] in
