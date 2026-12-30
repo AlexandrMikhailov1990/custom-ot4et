@@ -242,7 +242,9 @@ final class RTMPClient {
         var packet = Data()
         packet.append(0x03) // C0: версия протокола
         packet.reserveCapacity(1536)
-        let time = UInt32(Date().timeIntervalSince1970 * 1000) & 0xFFFF_FFFF
+        // Миллисекунды с эпохи (≈1.7e12) не влезают в UInt32 — берём младшие 32 бита
+        // через UInt64, иначе преобразование Double→UInt32 падает с fatal error.
+        let time = UInt32(UInt64(Date().timeIntervalSince1970 * 1000) & 0xFFFF_FFFF)
         packet.append(contentsOf: time.bigEndianAMFBytes) // C1.time
         packet.append(contentsOf: [0, 0, 0, 0])           // C1.zero
         packet.append(contentsOf: randomBytes(1528))      // C1.random
