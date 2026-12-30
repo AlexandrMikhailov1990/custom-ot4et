@@ -270,8 +270,8 @@ final class RTMPClient {
 
         phase = .connectSent
         AppLogger.shared.log("[\(label)] handshake завершён, отправляю connect", category: "rtmp")
-        sendSetChunkSizeLocked(UInt32(outboundChunkSize))
-        sendWindowAckSizeLocked(UInt32(2_500_000))
+        // Только connect: ряд ingest-серверов закрывает соединение, если первой
+        // после handshake приходит не команда connect. Служебные сообщения — после _result.
         sendConnectCommandLocked()
     }
 
@@ -318,6 +318,8 @@ final class RTMPClient {
             ("objectEncoding", .number(0)),
         ]
         let payload = AMF0Value.encodeCommand(name: "connect", transaction: 0, args: [.object(options)])
+        let hex = payload.prefix(80).map { String(format: "%02x", $0) }.joined()
+        AppLogger.shared.log("[\(label)] connect payload (\(payload.count) B): \(hex)", category: "rtmp")
         sendMessageLocked(typeId: 20, payload: payload, csid: 3, streamId: 0, timestampMs: 0)
     }
 
@@ -632,6 +634,8 @@ final class RTMPClient {
         case .connectSent:
             if name == "_result" {
                 sendUserControlStreamBeginLocked(1)
+                sendSetChunkSizeLocked(UInt32(outboundChunkSize))
+                sendWindowAckSizeLocked(UInt32(2_500_000))
                 sendCreateStreamCommandLocked()
                 phase = .createStreamSent
             } else if name == "_error" {
