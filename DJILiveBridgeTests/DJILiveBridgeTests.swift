@@ -117,6 +117,70 @@ final class DestinationURLTests: XCTestCase {
     }
 }
 
+// MARK: - Настройки трансляции Twitch
+
+final class TwitchBroadcastSettingsTests: XCTestCase {
+    func testPatchBodyIncludesOnlyFilledFieldsAndNormalizesTags() throws {
+        let settings = TwitchBroadcastSettings(
+            title: "  Мой стрим  ",
+            gameID: "509658",
+            gameName: "Just Chatting",
+            language: "RU",
+            tags: ["FPS", "fps", "Action"],
+            applyOnStreamStart: true)
+        let body = try settings.patchBody()
+        XCTAssertEqual(body["title"] as? String, "Мой стрим")
+        XCTAssertEqual(body["game_id"] as? String, "509658")
+        XCTAssertEqual(body["broadcaster_language"] as? String, "ru")
+        XCTAssertEqual(body["tags"] as? [String], ["FPS", "Action"])
+        XCTAssertNil(body["game_name"])
+    }
+
+    func testPatchBodyEmptyWhenNothingConfigured() throws {
+        XCTAssertTrue(try TwitchBroadcastSettings().patchBody().isEmpty)
+        XCTAssertFalse(TwitchBroadcastSettings().hasApplicableValues)
+        XCTAssertTrue(TwitchBroadcastSettings(title: "x").hasApplicableValues)
+    }
+
+    func testParseTagsText() throws {
+        XCTAssertEqual(
+            try TwitchBroadcastSettings.parseTagsText(" FPS, Russian1 ; FPS\nAction2 "),
+            ["FPS", "Russian1", "Action2"])
+        XCTAssertEqual(try TwitchBroadcastSettings.parseTagsText(""), [])
+    }
+
+    func testValidationRejectsBadTagsTitleAndLanguage() {
+        XCTAssertThrowsError(try TwitchBroadcastSettings.parseTagsText("good vibes"))
+        XCTAssertThrowsError(try TwitchBroadcastSettings.parseTagsText("bad-tag"))
+        XCTAssertThrowsError(try TwitchBroadcastSettings.parseTagsText(String(repeating: "a", count: 26)))
+        XCTAssertThrowsError(try TwitchBroadcastSettings.parseTagsText((1...11).map { "tag\($0)" }.joined(separator: ",")))
+        XCTAssertThrowsError(try TwitchBroadcastSettings(title: String(repeating: "a", count: 141)).patchBody())
+        XCTAssertThrowsError(try TwitchBroadcastSettings(language: "russian").patchBody())
+        XCTAssertThrowsError(try TwitchBroadcastSettings(gameID: "12a3").patchBody())
+    }
+
+    func testDestinationDecodesWithoutTwitchSettings() throws {
+        let json = """
+        {"id":"11111111-1111-1111-1111-111111111111","name":"Мой Twitch","platform":"twitch","baseURLString":"rtmp://iad.contribute.live-video.net/app","isEnabled":true,"audioEnabled":true,"chatEnabled":true,"chatChannel":"","youTubeLiveChatID":"","customChatURLString":""}
+        """
+        let decoded = try JSONDecoder().decode(StreamDestination.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.twitchBroadcastSettings, TwitchBroadcastSettings())
+    }
+
+    func testDestinationRoundTripsTwitchSettings() throws {
+        let settings = TwitchBroadcastSettings(
+            title: "Заголовок", gameID: "509658", gameName: "Just Chatting",
+            language: "ru", tags: ["FPS"], applyOnStreamStart: true)
+        let destination = StreamDestination(
+            name: "Мой Twitch", platform: .twitch,
+            baseURLString: "rtmp://iad.contribute.live-video.net/app",
+            twitchBroadcastSettings: settings)
+        let decoded = try JSONDecoder().decode(
+            StreamDestination.self, from: JSONEncoder().encode(destination))
+        XCTAssertEqual(decoded.twitchBroadcastSettings, settings)
+    }
+}
+
 // MARK: - Annex B → AVCC
 
 final class H264AnnexBParserTests: XCTestCase {

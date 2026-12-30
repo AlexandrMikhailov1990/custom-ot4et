@@ -15,12 +15,21 @@ struct DestinationEditView: View {
     @State private var isChecking = false
     @State private var isAuthorizing = false
 
+    // Настройки трансляции Twitch (для платформы .twitch).
+    @State private var twitchTagsText: String
+    @State private var twitchCategorySearchText = ""
+    @State private var twitchCategories: [PlatformService.TwitchCategory] = []
+    @State private var isLoadingTwitchInfo = false
+    @State private var isApplyingTwitchInfo = false
+    @State private var isSearchingTwitchCategories = false
+
     @State private var authBox = AuthSessionBox()
     @State private var authPresenter = AuthPresentationContextProvider()
 
     init(destination: StreamDestination) {
         _working = State(initialValue: destination)
         _keyText = State(initialValue: KeychainService.shared.load(account: destination.id.uuidString) ?? "")
+        _twitchTagsText = State(initialValue: destination.twitchBroadcastSettings.tags.joined(separator: ", "))
     }
 
     private var isExisting: Bool {
@@ -80,6 +89,103 @@ struct DestinationEditView: View {
                     }
                 }
                 .disabled(isChecking)
+            }
+
+            if working.platform == .twitch {
+                Section("Трансляция Twitch") {
+                    TextField("Название трансляции", text: $working.twitchBroadcastSettings.title)
+                        .autocorrectionDisabled()
+                    Text("\(working.twitchBroadcastSettings.title.count)/\(TwitchBroadcastSettings.maxTitleLength)")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+
+                    HStack {
+                        TextField("Поиск категории", text: $twitchCategorySearchText)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                        Button {
+                            searchTwitchCategories()
+                        } label: {
+                            if isSearchingTwitchCategories {
+                                ProgressView()
+                            } else {
+                                Text("Найти")
+                            }
+                        }
+                        .disabled(isSearchingTwitchCategories
+                            || twitchCategorySearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    if working.twitchBroadcastSettings.gameID.isEmpty {
+                        Text("Категория не выбрана — на Twitch не менять.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    } else {
+                        HStack {
+                            Text(working.twitchBroadcastSettings.gameName.isEmpty
+                                ? "Категория ID \(working.twitchBroadcastSettings.gameID)"
+                                : working.twitchBroadcastSettings.gameName)
+                            Spacer()
+                            Button("Сбросить", role: .destructive) {
+                                working.twitchBroadcastSettings.gameID = ""
+                                working.twitchBroadcastSettings.gameName = ""
+                            }
+                        }
+                    }
+                    ForEach(twitchCategories) { category in
+                        Button {
+                            selectTwitchCategory(category)
+                        } label: {
+                            HStack {
+                                Text(category.name)
+                                Spacer()
+                                if working.twitchBroadcastSettings.gameID == category.id {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                        .disabled(isLoadingTwitchInfo || isApplyingTwitchInfo)
+                    }
+
+                    Picker("Язык трансляции", selection: $working.twitchBroadcastSettings.language) {
+                        ForEach(TwitchBroadcastSettings.languageOptions) { option in
+                            Text(option.name).tag(option.code)
+                        }
+                    }
+
+                    TextField("Теги через запятую", text: $twitchTagsText)
+                        .autocorrectionDisabled()
+                    Text("До \(TwitchBroadcastSettings.maxTags) тегов, каждый до \(TwitchBroadcastSettings.maxTagLength) символов: только буквы и цифры, без пробелов (например: FPS,РусскийСтрим).")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+
+                    Toggle("Применять перед эфиром", isOn: $working.twitchBroadcastSettings.applyOnStreamStart)
+
+                    Button {
+                        loadTwitchInfo()
+                    } label: {
+                        if isLoadingTwitchInfo {
+                            HStack { ProgressView(); Text("Загрузка…") }
+                        } else {
+                            Label("Загрузить текущие с Twitch", systemImage: "arrow.down.circle")
+                        }
+                    }
+                    .disabled(isLoadingTwitchInfo || isApplyingTwitchInfo || isAuthorizing)
+
+                    Button {
+                        applyTwitchInfo()
+                    } label: {
+                        if isApplyingTwitchInfo {
+                            HStack { ProgressView(); Text("Применение…") }
+                        } else {
+                            Label("Применить к каналу сейчас", systemImage: "checkmark.circle")
+                        }
+                    }
+                    .disabled(isLoadingTwitchInfo || isApplyingTwitchInfo || isAuthorizing)
+
+                    Text("Для загрузки, поиска категории и применения нужен вход через Twitch в разделе ниже. Пустые поля на Twitch не меняются; если Twitch ответит про права — нажмите «Войти через Twitch» ещё раз.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
             }
 
             Section("Единый чат этой площадки") {
@@ -190,10 +296,88 @@ struct DestinationEditView: View {
         }
     }
 
+    private func loadTwitchInfo() {
+        guard !isLoadingTwitchInfo else { return }
+        isLoadingTwitchInfo = true
+        message = nil
+        Task { @MainActor in
+            defer { isLoadingTwitchInfo = false }
+            do {
+                let info = try await PlatformService.twitchChannelInfo(destinationID: working.id)
+                let applyOnStart = working.twitchBroadcastSettings.applyOnStreamStart
+                working.twitchBroadcastSettings = info.settings
+                working.twitchBroadcastSettings.applyOnStreamStart = applyOnStart
+                twitchTagsText = info.settings.tags.joined(separator: ", ")
+                message = "Текущие настройки Twitch загружены. Нажмите «Сохранить», чтобы запомнить их в приложении."
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+
+    private func searchTwitchCategories() {
+        let query = twitchCategorySearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else {
+            message = "Введите название категории для поиска."
+            return
+        }
+        guard !isSearchingTwitchCategories else { return }
+        isSearchingTwitchCategories = true
+        message = nil
+        Task { @MainActor in
+            defer { isSearchingTwitchCategories = false }
+            do {
+                twitchCategories = try await PlatformService.searchTwitchCategories(
+                    destinationID: working.id, query: query)
+                if twitchCategories.isEmpty {
+                    message = "Категории не найдены. Попробуйте другое название."
+                }
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+
+    private func selectTwitchCategory(_ category: PlatformService.TwitchCategory) {
+        working.twitchBroadcastSettings.gameID = category.id
+        working.twitchBroadcastSettings.gameName = category.name
+        twitchCategorySearchText = ""
+        twitchCategories = []
+        message = "Категория выбрана: \(category.name). Нажмите «Сохранить» и/или «Применить к каналу сейчас»."
+    }
+
+    private func applyTwitchInfo() {
+        guard !isApplyingTwitchInfo else { return }
+        do {
+            working.twitchBroadcastSettings.tags = try TwitchBroadcastSettings.parseTagsText(twitchTagsText)
+            working.twitchBroadcastSettings = try working.twitchBroadcastSettings.validated()
+        } catch {
+            message = error.localizedDescription
+            return
+        }
+        isApplyingTwitchInfo = true
+        message = nil
+        Task { @MainActor in
+            defer { isApplyingTwitchInfo = false }
+            do {
+                try await PlatformService.applyTwitchBroadcastSettings(
+                    destinationID: working.id,
+                    settings: working.twitchBroadcastSettings)
+                message = "Настройки трансляции применены на Twitch. Нажмите «Сохранить», чтобы запомнить их в приложении."
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+
     private func save() {
         let existingKey = store.streamKey(for: working) ?? ""
         let effectiveKey = keyText.isEmpty ? existingKey : keyText
         do {
+            if working.platform == .twitch {
+                working.twitchBroadcastSettings.tags = try TwitchBroadcastSettings.parseTagsText(twitchTagsText)
+                working.twitchBroadcastSettings = try working.twitchBroadcastSettings.validated()
+            }
             try working.validate(streamKey: effectiveKey.isEmpty ? nil : effectiveKey)
             // Пустой keyText = ключ не меняем; непустой = сохраняем в Keychain.
             try store.upsert(working, streamKey: keyText.isEmpty ? nil : keyText)
@@ -248,7 +432,7 @@ struct DestinationEditView: View {
                         working.chatChannel = user.login
                     }
                     keyText = try await PlatformService.fetchTwitchStreamKey(accessToken: tokens.accessToken)
-                    message = "Stream key Twitch получен. Нажмите «Сохранить»."
+                    message = "Stream key Twitch получен. Теперь можно загрузить/применить настройки трансляции выше. Нажмите «Сохранить»."
                 case .youtube:
                     let tokens = try await PlatformService.exchangeGoogleCode(code)
                     PlatformService.saveOAuthTokens(tokens, platform: .youtube, destinationID: working.id)

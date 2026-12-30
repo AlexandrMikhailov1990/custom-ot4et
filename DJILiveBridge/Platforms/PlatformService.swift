@@ -16,6 +16,10 @@ enum PlatformService {
         case http(status: Int, platform: String)
         case malformedResponse(platform: String)
         case missingCode
+        case notAuthorized(platform: String)
+        case missingBroadcastPermission
+        case nothingToUpdate
+        case apiMessage(platform: String, message: String)
 
         var errorDescription: String? {
             switch self {
@@ -29,6 +33,14 @@ enum PlatformService {
                 return "Неожиданный ответ \(platform)."
             case .missingCode:
                 return "В callback URL нет параметра code."
+            case .notAuthorized(let platform):
+                return "Нет действующего входа через \(platform). Нажмите «Войти через \(platform)» в редакторе назначения."
+            case .missingBroadcastPermission:
+                return "Токен Twitch не даёт менять настройки канала (нужен scope channel:manage:broadcast). Ещё раз нажмите «Войти через Twitch» в редакторе назначения."
+            case .nothingToUpdate:
+                return "Нечего применять: заполните название, категорию, язык или теги Twitch."
+            case .apiMessage(let platform, let message):
+                return "\(platform): \(message)"
             }
         }
     }
@@ -58,8 +70,9 @@ enum PlatformService {
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "client_id", value: clientID),
             URLQueryItem(name: "redirect_uri", value: redirectURI),
-            // chat:read/chat:edit нужны единому чату: читать и отправлять сообщения в Twitch-чат
-            URLQueryItem(name: "scope", value: "channel:read:stream_key user:read:email user:read:chat chat:read chat:edit"),
+            // chat:read/chat:edit нужны единому чату; channel:manage:broadcast —
+            // чтобы менять название/категорию/язык/теги трансляции (PATCH /helix/channels).
+            URLQueryItem(name: "scope", value: "channel:read:stream_key channel:manage:broadcast user:read:email user:read:chat chat:read chat:edit"),
             URLQueryItem(name: "state", value: state),
         ]
         return components.url!
@@ -251,6 +264,135 @@ enum PlatformService {
         return (id, login)
     }
 
+    // MARK: Настройки трансляции Twitch (Helix /channels)
+
+    struct TwitchChannelInfo {
+        let broadcasterID: String
+        let login: String
+        let settings: TwitchBroadcastSettings
+    }
+
+    struct TwitchCategory: Identifiable {
+        let id: String
+        let name: String
+        let boxArtURL: String?
+    }
+
+    private static func fetchTwitchBroadcasterID(accessToken: String) async throws -> String {
+        guard let clientID = twitchClientID else { throw PlatformError.missingClientID(platform: "Twitch") }
+        let json = try await getJSON(
+            url: "https://api.twitch.tv/helix/users",
+            headers: ["Authorization": "Bearer \(accessToken)", "Client-Id": clientID],
+            platform: "Twitch")
+        guard let dataArray = json["data"] as? [[String: Any]],
+              let broadcasterID = dataArray.first?["id"] as? String else {
+            throw PlatformError.malformedResponse(platform: "Twitch")
+        }
+        return broadcasterID
+    }
+
+    /// Текущие настройки канала: GET /helix/channels?broadcaster_id=…
+    static func fetchTwitchChannelInfo(accessToken: String) async throws -> TwitchChannelInfo {
+        guard let clientID = twitchClientID else { throw PlatformError.missingClientID(platform: "Twitch") }
+        let broadcasterID = try await fetchTwitchBroadcasterID(accessToken: accessToken)
+        guard let url = twitchHelixURL(path: "/channels", queryItems: [
+            URLQueryItem(name: "broadcaster_id", value: broadcasterID),
+        ]) else { throw PlatformError.malformedResponse(platform: "Twitch") }
+        let json = try await getJSON(
+            url: url.absoluteString,
+            headers: ["Authorization": "Bearer \(accessToken)", "Client-Id": clientID],
+            platform: "Twitch")
+        guard let dataArray = json["data"] as? [[String: Any]], let item = dataArray.first else {
+            throw PlatformError.malformedResponse(platform: "Twitch")
+        }
+        let settings = TwitchBroadcastSettings(
+            title: item["title"] as? String ?? "",
+            gameID: item["game_id"] as? String ?? "",
+            gameName: item["game_name"] as? String ?? "",
+            language: item["broadcaster_language"] as? String ?? "",
+            tags: item["tags"] as? [String] ?? [],
+            applyOnStreamStart: false)
+        return TwitchChannelInfo(
+            broadcasterID: item["broadcaster_id"] as? String ?? broadcasterID,
+            login: item["broadcaster_login"] as? String ?? "",
+            settings: settings)
+    }
+
+    /// Поиск категорий Twitch: GET /helix/search/categories?query=…
+    static func searchTwitchCategories(accessToken: String, query: String) async throws -> [TwitchCategory] {
+        guard let clientID = twitchClientID else { throw PlatformError.missingClientID(platform: "Twitch") }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        guard let url = twitchHelixURL(path: "/search/categories", queryItems: [
+            URLQueryItem(name: "query", value: trimmed),
+            URLQueryItem(name: "first", value: "20"),
+        ]) else { throw PlatformError.malformedResponse(platform: "Twitch") }
+        let json = try await getJSON(
+            url: url.absoluteString,
+            headers: ["Authorization": "Bearer \(accessToken)", "Client-Id": clientID],
+            platform: "Twitch")
+        let dataArray = json["data"] as? [[String: Any]] ?? []
+        return dataArray.compactMap { item in
+            guard let id = item["id"] as? String, !id.isEmpty,
+                  let name = item["name"] as? String, !name.isEmpty else { return nil }
+            return TwitchCategory(id: id, name: name, boxArtURL: item["box_art_url"] as? String)
+        }
+    }
+
+    /// Применить настройки к каналу: PATCH /helix/channels?broadcaster_id=… (204 No Content).
+    /// Требует scope channel:manage:broadcast; 401 мапится в подсказку перелогина.
+    static func updateTwitchChannelInfo(accessToken: String, settings: TwitchBroadcastSettings) async throws {
+        guard let clientID = twitchClientID else { throw PlatformError.missingClientID(platform: "Twitch") }
+        let body = try settings.patchBody()
+        guard !body.isEmpty else { throw PlatformError.nothingToUpdate }
+        let broadcasterID = try await fetchTwitchBroadcasterID(accessToken: accessToken)
+        guard let url = twitchHelixURL(path: "/channels", queryItems: [
+            URLQueryItem(name: "broadcaster_id", value: broadcasterID),
+        ]) else { throw PlatformError.malformedResponse(platform: "Twitch") }
+        do {
+            try await patchNoContent(
+                url: url,
+                headers: ["Authorization": "Bearer \(accessToken)", "Client-Id": clientID],
+                bodyObject: body,
+                platform: "Twitch")
+        } catch {
+            if let platformError = error as? PlatformError,
+               case .http(let status, _) = platformError, status == 401 {
+                throw PlatformError.missingBroadcastPermission
+            }
+            throw error
+        }
+    }
+
+    // Обёртки для UI: токен берётся по destinationID (сохранён при OAuth-входе).
+
+    static func twitchChannelInfo(destinationID: UUID) async throws -> TwitchChannelInfo {
+        guard let token = await validAccessToken(platform: .twitch, destinationID: destinationID) else {
+            throw PlatformError.notAuthorized(platform: "Twitch")
+        }
+        return try await fetchTwitchChannelInfo(accessToken: token)
+    }
+
+    static func searchTwitchCategories(destinationID: UUID, query: String) async throws -> [TwitchCategory] {
+        guard let token = await validAccessToken(platform: .twitch, destinationID: destinationID) else {
+            throw PlatformError.notAuthorized(platform: "Twitch")
+        }
+        return try await searchTwitchCategories(accessToken: token, query: query)
+    }
+
+    static func applyTwitchBroadcastSettings(destinationID: UUID, settings: TwitchBroadcastSettings) async throws {
+        guard let token = await validAccessToken(platform: .twitch, destinationID: destinationID) else {
+            throw PlatformError.notAuthorized(platform: "Twitch")
+        }
+        try await updateTwitchChannelInfo(accessToken: token, settings: settings)
+    }
+
+    private static func twitchHelixURL(path: String, queryItems: [URLQueryItem]) -> URL? {
+        var components = URLComponents(string: "https://api.twitch.tv/helix" + path)
+        components?.queryItems = queryItems.isEmpty ? nil : queryItems
+        return components?.url
+    }
+
     /// YouTube: liveChatId активного (или ближайшего) эфира канала:
     /// GET liveBroadcasts?part=snippet,status&mine=true → snippet.liveChatId
     static func fetchYouTubeLiveChatID(accessToken: String) async throws -> String? {
@@ -382,6 +524,27 @@ enum PlatformService {
         }
         if data.isEmpty { return [String: Any]() }
         return try JSONSerialization.jsonObject(with: data, options: [])
+    }
+
+    /// PATCH JSON без тела в ответе (Twitch Modify Channel Information → 204).
+    private static func patchNoContent(url: URL, headers: [String: String], bodyObject: [String: Any], platform: String) async throws {
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
+        request.httpBody = try JSONSerialization.data(withJSONObject: bodyObject, options: [])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw PlatformError.malformedResponse(platform: platform)
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            if let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
+               let apiMessage = json["message"] as? String, !apiMessage.isEmpty {
+                throw PlatformError.apiMessage(platform: platform, message: apiMessage)
+            }
+            throw PlatformError.http(status: http.statusCode, platform: platform)
+        }
     }
 
     private static func perform(_ request: URLRequest, platform: String) async throws -> [String: Any] {

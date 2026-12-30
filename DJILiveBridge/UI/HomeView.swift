@@ -25,6 +25,7 @@ struct HomeView: View {
     @State private var showStartConfirmation = false
     @State private var showSettings = false
     @State private var localError: String?
+    @State private var isPreparingBroadcast = false
 
     private var cameraSource: StreamSession.CameraSource {
         StreamSession.CameraSource(rawValue: cameraSourceRaw) ?? .mock
@@ -455,7 +456,7 @@ struct HomeView: View {
         } label: {
             HStack {
                 Circle().fill(.white).frame(width: 12, height: 12)
-                Text(session.isLive ? "Эфир уже идёт" : "В эфир")
+                Text(session.isLive ? "Эфир уже идёт" : (isPreparingBroadcast ? "Подготовка…" : "В эфир"))
                     .font(.headline)
             }
             .frame(maxWidth: .infinity)
@@ -463,7 +464,7 @@ struct HomeView: View {
         }
         .buttonStyle(.borderedProminent)
         .tint(.red)
-        .disabled(session.isLive || store.enabledDestinations.filter { store.hasStreamKey(for: $0) }.isEmpty)
+        .disabled(session.isLive || isPreparingBroadcast || store.enabledDestinations.filter { store.hasStreamKey(for: $0) }.isEmpty)
     }
 
     // MARK: Логика старта
@@ -491,6 +492,7 @@ struct HomeView: View {
     }
 
     private func startBroadcast() {
+        guard !isPreparingBroadcast else { return }
         guard let preset = selectedPreset else {
             localError = "Проверьте ручные настройки качества."
             return
@@ -525,6 +527,40 @@ struct HomeView: View {
             preset: preset,
             destinations: resolved,
             djiWiFi: djiWiFi)
+
+        // Twitch: если для назначения включён тумблер «Применять перед эфиром»,
+        // сначала обновляем название/категорию/язык/теги канала через Helix API.
+        let twitchToApply = resolved.map(\.destination).filter { destination in
+            destination.platform == .twitch
+                && destination.twitchBroadcastSettings.applyOnStreamStart
+                && destination.twitchBroadcastSettings.hasApplicableValues
+        }
+        if !twitchToApply.isEmpty {
+            isPreparingBroadcast = true
+            Task { @MainActor in
+                defer { isPreparingBroadcast = false }
+                do {
+                    for destination in twitchToApply {
+                        try await PlatformService.applyTwitchBroadcastSettings(
+                            destinationID: destination.id,
+                            settings: destination.twitchBroadcastSettings)
+                    }
+                } catch {
+                    localError = "Не удалось применить настройки трансляции Twitch: \(error.localizedDescription)\nЭфир не запущен. Войдите через Twitch в редакторе назначения или отключите «Применять перед эфиром»."
+                    return
+                }
+                beginBroadcast(config: config, resolved: resolved)
+            }
+            return
+        }
+
+        beginBroadcast(config: config, resolved: resolved)
+    }
+
+    private func beginBroadcast(
+        config: StreamSession.Config,
+        resolved: [(destination: StreamDestination, publishURL: URL)]
+    ) {
         session.start(config: config)
         if session.errorMessage == nil {
             // Единый чат всех площадок стартует вместе с эфиром.

@@ -163,6 +163,139 @@ enum DestinationError: LocalizedError {
     }
 }
 
+/// Настройки трансляции Twitch (применяются к каналу через Helix API:
+/// PATCH /helix/channels). Пустые поля трактуются как «не менять на Twitch»,
+/// поэтому тело запроса собирается только из заполненных значений.
+struct TwitchBroadcastSettings: Codable, Equatable, Hashable {
+    struct LanguageOption: Identifiable {
+        let code: String
+        let name: String
+        var id: String { code }
+    }
+
+    static let maxTitleLength = 140
+    static let maxTags = 10
+    static let maxTagLength = 25
+
+    static let languageOptions: [LanguageOption] = [
+        LanguageOption(code: "", name: "Не менять"),
+        LanguageOption(code: "ru", name: "Русский"),
+        LanguageOption(code: "uk", name: "Українська"),
+        LanguageOption(code: "en", name: "English"),
+        LanguageOption(code: "pl", name: "Polski"),
+        LanguageOption(code: "de", name: "Deutsch"),
+        LanguageOption(code: "es", name: "Español"),
+        LanguageOption(code: "pt", name: "Português"),
+        LanguageOption(code: "fr", name: "Français"),
+        LanguageOption(code: "it", name: "Italiano"),
+        LanguageOption(code: "nl", name: "Nederlands"),
+        LanguageOption(code: "cs", name: "Čeština"),
+        LanguageOption(code: "sv", name: "Svenska"),
+        LanguageOption(code: "tr", name: "Türkçe"),
+        LanguageOption(code: "ja", name: "日本語"),
+        LanguageOption(code: "ko", name: "한국어"),
+        LanguageOption(code: "zh", name: "中文"),
+        LanguageOption(code: "other", name: "Другой язык"),
+    ]
+
+    var title: String = ""
+    var gameID: String = ""
+    var gameName: String = ""
+    /// ISO 639-1 код языка трансляции, "" = не менять, "other" = язык вне списка Twitch.
+    var language: String = ""
+    var tags: [String] = []
+    /// Применять эти настройки на Twitch автоматически перед стартом эфира.
+    var applyOnStreamStart: Bool = false
+
+    var hasApplicableValues: Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !gameID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !language.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !tags.isEmpty
+    }
+
+    func validated() throws -> TwitchBroadcastSettings {
+        var copy = self
+        copy.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard copy.title.count <= Self.maxTitleLength else {
+            throw TwitchBroadcastSettingsError.titleTooLong(limit: Self.maxTitleLength)
+        }
+        copy.gameID = gameID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard copy.gameID.isEmpty || copy.gameID.allSatisfy({ $0.isASCII && $0.isNumber }) else {
+            throw TwitchBroadcastSettingsError.invalidGameID(copy.gameID)
+        }
+        copy.gameName = gameName.trimmingCharacters(in: .whitespacesAndNewlines)
+        copy.language = language.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard copy.language.isEmpty || copy.language == "other"
+            || (copy.language.count == 2 && copy.language.allSatisfy({ $0.isLetter })) else {
+            throw TwitchBroadcastSettingsError.unsupportedLanguage(copy.language)
+        }
+        copy.tags = try Self.normalizedTags(tags)
+        return copy
+    }
+
+    /// Тело PATCH /helix/channels: только заполненные поля.
+    func patchBody() throws -> [String: Any] {
+        let value = try validated()
+        var body: [String: Any] = [:]
+        if !value.title.isEmpty { body["title"] = value.title }
+        if !value.gameID.isEmpty { body["game_id"] = value.gameID }
+        if !value.language.isEmpty { body["broadcaster_language"] = value.language }
+        if !value.tags.isEmpty { body["tags"] = value.tags }
+        return body
+    }
+
+    static func normalizedTags(_ rawTags: [String]) throws -> [String] {
+        var seen: Set<String> = []
+        var result: [String] = []
+        for rawTag in rawTags {
+            let tag = rawTag.trimmingCharacters(in: .whitespacesAndNewlines)
+            if tag.isEmpty { continue }
+            guard tag.count <= maxTagLength,
+                  tag.allSatisfy({ $0.isLetter || $0.isNumber }) else {
+                throw TwitchBroadcastSettingsError.invalidTag(tag)
+            }
+            if seen.insert(tag.lowercased()).inserted {
+                result.append(tag)
+            }
+        }
+        guard result.count <= maxTags else {
+            throw TwitchBroadcastSettingsError.tooManyTags(limit: maxTags)
+        }
+        return result
+    }
+
+    static func parseTagsText(_ text: String) throws -> [String] {
+        let parts = text
+            .split(whereSeparator: { $0 == "," || $0 == ";" || $0.isNewline })
+            .map(String.init)
+        return try normalizedTags(parts)
+    }
+}
+
+enum TwitchBroadcastSettingsError: LocalizedError {
+    case titleTooLong(limit: Int)
+    case tooManyTags(limit: Int)
+    case invalidTag(String)
+    case unsupportedLanguage(String)
+    case invalidGameID(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .titleTooLong(let limit):
+            return "Название трансляции длиннее \(limit) символов."
+        case .tooManyTags(let limit):
+            return "У Twitch максимум \(limit) тегов."
+        case .invalidTag(let tag):
+            return "Тег «\(tag)»: до 25 символов, только буквы и цифры, без пробелов и специальных символов."
+        case .unsupportedLanguage(let language):
+            return "Неподдерживаемый код языка Twitch: «\(language)»."
+        case .invalidGameID(let gameID):
+            return "Некорректный ID категории Twitch: «\(gameID)»."
+        }
+    }
+}
+
 /// Метаданные назначения. Stream key здесь НЕ хранится — только в Keychain
 /// (ключ: `id.uuidString`), см. KeychainService (F-04, 5.3).
 struct StreamDestination: Identifiable, Equatable, Codable, Hashable {
@@ -186,10 +319,15 @@ struct StreamDestination: Identifiable, Equatable, Codable, Hashable {
     /// Произвольный сервер (custom/Restream): URL JSON-эндпоинта чата для polling.
     var customChatURLString: String
 
+    /// Настройки трансляции Twitch (название, категория, язык, теги) —
+    /// используются только для назначений платформы .twitch.
+    var twitchBroadcastSettings: TwitchBroadcastSettings
+
     init(id: UUID = UUID(), name: String, platform: Platform, baseURLString: String,
          isEnabled: Bool = true, audioEnabled: Bool = true,
          chatEnabled: Bool = true, chatChannel: String = "",
-         youTubeLiveChatID: String = "", customChatURLString: String = "") {
+         youTubeLiveChatID: String = "", customChatURLString: String = "",
+        twitchBroadcastSettings: TwitchBroadcastSettings = TwitchBroadcastSettings()) {
         self.id = id
         self.name = name
         self.platform = platform
@@ -200,12 +338,14 @@ struct StreamDestination: Identifiable, Equatable, Codable, Hashable {
         self.chatChannel = chatChannel
         self.youTubeLiveChatID = youTubeLiveChatID
         self.customChatURLString = customChatURLString
+        self.twitchBroadcastSettings = twitchBroadcastSettings
     }
 
     /// Обратная совместимость: назначения, сохранённые до поля чата, декодируются с дефолтами.
     private enum CodingKeys: String, CodingKey {
         case id, name, platform, baseURLString, isEnabled, audioEnabled
         case chatEnabled, chatChannel, youTubeLiveChatID, customChatURLString
+        case twitchBroadcastSettings
     }
 
     init(from decoder: Decoder) throws {
@@ -220,6 +360,8 @@ struct StreamDestination: Identifiable, Equatable, Codable, Hashable {
         chatChannel = try container.decodeIfPresent(String.self, forKey: .chatChannel) ?? ""
         youTubeLiveChatID = try container.decodeIfPresent(String.self, forKey: .youTubeLiveChatID) ?? ""
         customChatURLString = try container.decodeIfPresent(String.self, forKey: .customChatURLString) ?? ""
+        twitchBroadcastSettings = try container.decodeIfPresent(
+            TwitchBroadcastSettings.self, forKey: .twitchBroadcastSettings) ?? TwitchBroadcastSettings()
     }
 
     /// Лимит одновременных эфиров (F-04).

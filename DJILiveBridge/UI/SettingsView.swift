@@ -62,6 +62,7 @@ struct SettingsView: View {
                 limitation("Прямой RTMP с DJI-камеры (LiveStreamManager) поддерживает только rtmp:// и одно назначение. RTMPS и мультистрим обслуживает собственный кодер iPhone.")
                 limitation("Для кадров DJI в мультистриме нужен подключённый DJI Mobile SDK (см. README): без него источником выступает камера iPhone или Mock.")
                 limitation("OAuth платформ требует Client ID (и, для PoC-обмена кода, secret) в Info.plist; в продакшене обмен выполняется на бэкенде.")
+                limitation("Настройки трансляции Twitch (название, категория, язык, теги) применяются через Helix API и требуют входа с правом channel:manage:broadcast.")
                 limitation("Единый чат: Twitch — чтение по IRC (отправка по OAuth), YouTube — Live Chat API по OAuth, VK Видео Live — публичное чтение без токена (отправка недоступна).")
             }
 
