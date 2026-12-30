@@ -6,7 +6,7 @@ final class AppLogger: @unchecked Sendable {
     static let shared = AppLogger()
 
     private let lock = NSLock()
-    private let capacity = 500
+    private let capacity = 2000
     private var lines: [String] = []
     private let dateFormatter: DateFormatter
 

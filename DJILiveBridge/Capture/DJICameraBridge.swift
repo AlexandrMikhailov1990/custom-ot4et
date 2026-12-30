@@ -603,9 +603,15 @@ final class DJIBLESession: NSObject, ObservableObject {
             return
         }
         // Всё остальное, что шлёт камера (статусы стрима, ошибки, поздние ACK) —
-        // раньше молча терялось. Пишем в журнал: после RTMP-старта именно здесь
-        // будет видно, что камера думает о своём соединении с сервером.
-        AppLogger.shared.log("Камера прислала: cmdSet=0x\(String(format: "%02x", Int(packet.cmdSet))) cmdID=0x\(String(format: "%02x", Int(packet.cmdID))) flags=0x\(String(format: "%02x", Int(packet.flags))) seq=0x\(String(format: "%04x", Int(packet.sequence))) payload=\(Self.hexString(packet.payload.prefix(48)))", category: "dji")
+        // раньше молча терялось. Но камера шлёт шквал рутинных Push-пакетов
+        // (0x00/0x99, 0x02/0x80 и т.п. — десятки в секунду), и без троттлинга
+        // они вытесняли начало сессии из кольцевого журнала. Поэтому пишем
+        // только первый пакет каждого вида (cmdSet/cmdID/flags) и всегда —
+        // пакеты стримингового модуля (cmdSet 0x08).
+        let key = "\(packet.cmdSet)-\(packet.cmdID)-\(packet.flags)"
+        if packet.cmdSet == 0x08 || seenPacketKeys.insert(key).inserted {
+            AppLogger.shared.log("Камера прислала: cmdSet=0x\(String(format: "%02x", Int(packet.cmdSet))) cmdID=0x\(String(format: "%02x", Int(packet.cmdID))) flags=0x\(String(format: "%02x", Int(packet.flags))) seq=0x\(String(format: "%04x", Int(packet.sequence))) payload=\(Self.hexString(packet.payload.prefix(48)))", category: "dji")
+        }
     }
 }
 
