@@ -131,6 +131,12 @@ final class DJIBLESession: NSObject, ObservableObject {
     private var charFFF4: CBCharacteristic?
     private var charFFF5: CBCharacteristic?
     private var rxBuffer: [UInt8] = []
+    /// Последний залогированный уровень батареи (Push Info приходит часто — не спамим журнал).
+    private var lastLoggedBatteryLevel: Int = -1
+
+    private static func hexString(_ bytes: ArraySlice<UInt8>) -> String {
+        bytes.map { String(format: "%02x", Int($0)) }.joined()
+    }
 
     // MARK: Ожидаемая команда (retry/timeout)
 
@@ -530,6 +536,7 @@ final class DJIBLESession: NSObject, ObservableObject {
             return
         }
         let characteristic = candidates[writeCharIndex % candidates.count]
+        AppLogger.shared.log("BLE → \(characteristic.uuid.uuidString.uppercased()) (\(data.count) B)", category: "dji")
         let maxLength = peripheral.maximumWriteValueLength(for: .withoutResponse)
         if data.count <= maxLength {
             peripheral.writeValue(data, for: characteristic, type: .withoutResponse)
@@ -568,23 +575,37 @@ final class DJIBLESession: NSObject, ObservableObject {
 
     private func handlePacketLocked(_ packet: DUMLPacket) {
         // Батарея: Push Info (cmdSet 0x0D, cmdId 0x02), уровень — payload[20].
+        // Камера шлёт эти пакеты периодически, в т.ч. во время стрима: по ним
+        // видно, что она жива и BLE-канал не завис. Логируем только смену уровня.
         if packet.cmdSet == 0x0D, packet.cmdID == 0x02, packet.payload.count > 20 {
             let level = Int(packet.payload[20])
             if level <= 100 {
+                if level != lastLoggedBatteryLevel {
+                    lastLoggedBatteryLevel = level
+                    AppLogger.shared.log("Камера: батарея \(level)%", category: "dji")
+                }
                 DispatchQueue.main.async { [weak self] in self?.batteryLevel = level }
             }
+            return
         }
-        guard pendingPacket != nil else { return }
-        if packet.matches(sequence: pendingExpectedSeq, cmdSet: pendingCmdSet, cmdID: pendingCmdID) {
+        if pendingPacket != nil,
+           packet.matches(sequence: pendingExpectedSeq, cmdSet: pendingCmdSet, cmdID: pendingCmdID) {
             pendingTimeoutItem?.cancel()
             pendingTimeoutItem = nil
             pendingPacket = nil
-            AppLogger.shared.log("Камера подтвердила: «\(pendingStepName)»", category: "dji")
+            // Payload ACK'а: первый байт DUML-ответа обычно код результата
+            // (0x00 = OK) — для RTMP-старта это ключевая диагностика.
+            AppLogger.shared.log("Камера подтвердила: «\(pendingStepName)» (flags=0x\(String(format: "%02x", Int(packet.flags))), payload=\(Self.hexString(packet.payload.prefix(24))))", category: "dji")
             let ack = onAck
             onAck = nil
             onFailure = nil
             ack?()
+            return
         }
+        // Всё остальное, что шлёт камера (статусы стрима, ошибки, поздние ACK) —
+        // раньше молча терялось. Пишем в журнал: после RTMP-старта именно здесь
+        // будет видно, что камера думает о своём соединении с сервером.
+        AppLogger.shared.log("Камера прислала: cmdSet=0x\(String(format: "%02x", Int(packet.cmdSet))) cmdID=0x\(String(format: "%02x", Int(packet.cmdID))) flags=0x\(String(format: "%02x", Int(packet.flags))) seq=0x\(String(format: "%04x", Int(packet.sequence))) payload=\(Self.hexString(packet.payload.prefix(48)))", category: "dji")
     }
 }
 
