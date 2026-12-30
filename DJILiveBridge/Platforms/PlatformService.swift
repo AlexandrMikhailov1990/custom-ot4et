@@ -60,10 +60,12 @@ enum PlatformService {
 
     /// HTTPS redirect URI, который нужно зарегистрировать в Twitch Developer Console.
     /// Twitch не принимает кастомные URL-схемы в консоли, поэтому авторизация
-    /// возвращается на статичную страницу-мост (pwa/oauth-callback.html, закреплена
-    /// по коммиту через jsDelivr), а та перенаправляет код обратно в приложение
-    /// по схеме djilivebridge:// — её перехватывает ASWebAuthenticationSession.
-    static let redirectURI = "https://cdn.jsdelivr.net/gh/AlexandrMikhailov1990/custom-ot4et@46ba33485488c101f02559e6fbb781b30e5e638d/pwa/oauth-callback.html"
+    /// возвращается на статичную страницу-мост (pwa/oauth-callback.html на GitHub Pages:
+    /// https://alexandrmikhailov1990.github.io/custom-ot4et/oauth-callback.html), а та
+    /// перенаправляет код обратно в приложение по схеме djilivebridge:// — её
+    /// перехватывает ASWebAuthenticationSession. JsDelivr для этого не подходит:
+    /// он отдаёт .html как text/plain, и скрипт страницы не выполняется.
+    static let redirectURI = "https://alexandrmikhailov1990.github.io/custom-ot4et/oauth-callback.html"
 
     // MARK: URL авторизации
 
