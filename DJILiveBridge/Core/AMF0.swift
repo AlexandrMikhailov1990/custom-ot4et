@@ -111,10 +111,12 @@ enum AMF0Value {
 }
 
 private extension FixedWidthInteger {
-    /// Байты значения в big-endian (для AMF0/RTMP заголовков).
+    /// Сырые байты значения в машинном порядке. Big-endian даёт `.bigEndian`
+    /// у вызывающих мест; сам хелпер НЕ свопает (иначе двойной swap → LE вместо BE,
+    /// и сервер читал длины ключей AMF наоборот — напр. 768 вместо 3 — и закрывал соединение).
     var dataBytes: [UInt8] {
-        var bigEndianSelf = self.bigEndian
-        return withUnsafeBytes(of: &bigEndianSelf) { Array($0) }
+        var value = self
+        return withUnsafeBytes(of: &value) { Array($0) }
     }
 }
 

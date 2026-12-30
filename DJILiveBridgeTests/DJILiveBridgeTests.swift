@@ -4,6 +4,23 @@ import XCTest
 // MARK: - AMF0
 
 final class AMF0Tests: XCTestCase {
+    func testStringLengthIsBigEndian() {
+        let data = AMF0Value.string("connect").encoded()
+        XCTAssertEqual([UInt8](data.prefix(3)), [0x02, 0x00, 0x07])
+    }
+
+    func testObjectKeyLengthIsBigEndian() {
+        let data = AMF0Value.object([("app", .string("app"))]).encoded()
+        XCTAssertEqual([UInt8](data), [0x03, 0x00, 0x03, 0x61, 0x70, 0x70,
+                                       0x02, 0x00, 0x03, 0x61, 0x70, 0x70,
+                                       0x00, 0x00, 0x09])
+    }
+
+    func testNumberRoundTripsBigEndian() {
+        let data = AMF0Value.number(4078).encoded()
+        XCTAssertEqual(AMF0Decoder.decode(data)?.value.numberValue, 4078)
+    }
+
     func testNumberEncoding() {
         let data = AMF0Value.number(1.5).encoded()
         XCTAssertEqual([UInt8](data), [0x00, 0x3F, 0xF8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
