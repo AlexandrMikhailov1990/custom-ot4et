@@ -725,25 +725,27 @@ final class RTMPRelayServer {
         queue.async { [weak self] in
             guard let self, self.listener == nil else { return }
             let params = NWParameters(tls: nil, tcp: NWProtocolTCP.Options())
-            guard let listener = try? NWListener(port: NWEndpoint.Port(rawValue: Self.port), using: params) else {
+            let port = NWEndpoint.Port(rawValue: Self.port)
+            guard let listener = try? NWListener(port: port, using: params) else {
                 AppLogger.shared.log("Релей RTMP: не удалось создать listener на порту \(Self.port)", category: "rtmp")
                 self.onError?("Не удалось поднять локальный RTMP-релей")
                 return
             }
             self.listener = listener
-            listener.stateUpdateHandler = { [weak self] state in
+            listener.stateUpdateHandler = { [weak self] (state: NWListener.State) in
                 guard let self else { return }
                 switch state {
                 case .ready:
                     AppLogger.shared.log("Релей RTMP готов (порт \(Self.port)), ждём камеру…", category: "rtmp")
                 case .failed(let error):
                     AppLogger.shared.log("Релей RTMP: listener ошибка \(error.localizedDescription)", category: "rtmp")
-                    self.onError?("Локальный релей RTMP недоступен: \(error.localizedDescription)")
+                    let message: String = error.localizedDescription
+                    self.onError?("Локальный релей RTMP недоступен: \(message)")
                 default:
                     break
                 }
             }
-            listener.newConnectionHandler = { [weak self] conn in
+            listener.newConnectionHandler = { [weak self] (conn: NWConnection) in
                 self?.acceptLocked(conn)
             }
             listener.start(queue: self.queue)
@@ -771,14 +773,15 @@ final class RTMPRelayServer {
         }
         connection = conn
         resetParserLocked()
-        conn.stateUpdateHandler = { [weak self] state in
+        conn.stateUpdateHandler = { [weak self] (state: NWConnection.State) in
             guard let self else { return }
             switch state {
             case .ready:
                 AppLogger.shared.log("Релей RTMP: камера подключилась", category: "rtmp")
                 self.receiveLocked()
             case .failed(let error):
-                AppLogger.shared.log("Релей RTMP: соединение закрыто (\(error.localizedDescription))", category: "rtmp")
+                let message: String = error.localizedDescription
+                AppLogger.shared.log("Релей RTMP: соединение закрыто (\(message))", category: "rtmp")
                 self.teardownConnectionLocked()
             case .cancelled:
                 self.teardownConnectionLocked()
@@ -833,9 +836,10 @@ final class RTMPRelayServer {
             handshakeDone = true
             // S0 + S1 (время 0, резерв 0, случайные байты) + S2 (эхо C1 целиком).
             var reply = Data([0x03])
-            reply.append(contentsOf: [0, 0, 0, 0, 0, 0, 0, 0])
+            reply.append(contentsOf: [UInt8](repeating: 0, count: 8))
             for _ in 0..<1528 {
-                reply.append(UInt8.random(in: 0...255))
+                let randomByte = UInt8.random(in: 0...255)
+                reply.append(randomByte)
             }
             reply.append(c1)
             sendRawLocked(reply)
@@ -1007,8 +1011,10 @@ final class RTMPRelayServer {
         switch name {
         case "connect":
             // Сначала размер чанка и окно подтверждений, затем _result.
-            sendMessageLocked(typeId: 1, payload: Data(UInt32(32768).bigEndianAMFBytes), csid: 2, streamId: 0, timestampMs: 0)
-            sendMessageLocked(typeId: 5, payload: Data(UInt32(2_500_000).bigEndianAMFBytes), csid: 2, streamId: 0, timestampMs: 0)
+            let chunkSizePayload: Data = Data(UInt32(32768).bigEndianAMFBytes)
+            let windowAckPayload: Data = Data(UInt32(2_500_000).bigEndianAMFBytes)
+            sendMessageLocked(typeId: 1, payload: chunkSizePayload, csid: 2, streamId: 0, timestampMs: 0)
+            sendMessageLocked(typeId: 5, payload: windowAckPayload, csid: 2, streamId: 0, timestampMs: 0)
             let info: [(String, AMF0Value)] = [
                 ("level", .string("status")),
                 ("code", .string("NetConnection.Connect.Success")),
@@ -1020,7 +1026,8 @@ final class RTMPRelayServer {
             let payload = AMF0Value.encodeCommand(name: "_result", transaction: transaction, args: connectArgs)
             sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 0, timestampMs: 0)
         case "createStream":
-            let payload = AMF0Value.encodeCommand(name: "_result", transaction: transaction, args: [.null, .number(1)])
+            let createArgs: [AMF0Value] = [.null, .number(1)]
+            let payload = AMF0Value.encodeCommand(name: "_result", transaction: transaction, args: createArgs)
             sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 0, timestampMs: 0)
         case "publish", "FCpublish":
             let info: [(String, AMF0Value)] = [
