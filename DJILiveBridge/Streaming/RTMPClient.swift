@@ -41,6 +41,7 @@ final class RTMPClient {
     private let outboundChunkSize = 4096
     private var inboundStreams: [UInt32: InboundStreamState] = [:]
     private var currentChunk: (csid: UInt32, remaining: Int)?
+    private var loggedFirstServerChunk = false
     private var streamID: UInt32 = 0
     private var appName = ""
     private var streamKey = ""
@@ -164,6 +165,7 @@ final class RTMPClient {
         inboundStreams.removeAll()
         currentChunk = nil
         inboundChunkSize = 128
+        loggedFirstServerChunk = false
         streamID = 0
 
         connection.stateUpdateHandler = { [weak self] newState in
@@ -247,10 +249,8 @@ final class RTMPClient {
         var packet = Data()
         packet.append(0x03) // C0: версия протокола
         packet.reserveCapacity(1536)
-        // Миллисекунды с эпохи (≈1.7e12) не влезают в UInt32 — берём младшие 32 бита
-        // через UInt64, иначе преобразование Double→UInt32 падает с fatal error.
-        let time = UInt32(UInt64(Date().timeIntervalSince1970 * 1000) & 0xFFFF_FFFF)
-        packet.append(contentsOf: time.bigEndianAMFBytes) // C1.time
+        // ffmpeg шлёт C1.time = 0 — повторяем для совместимости со строгими серверами.
+        packet.append(contentsOf: [0, 0, 0, 0])           // C1.time
         packet.append(contentsOf: [0, 0, 0, 0])           // C1.zero
         packet.append(contentsOf: randomBytes(1528))      // C1.random
         phase = .handshakeReceive
@@ -273,6 +273,7 @@ final class RTMPClient {
         // (в т.ч. Twitch) без него сразу закрывает соединение после handshake.
         // Set Chunk Size остаётся после _result (как в 063836a+).
         sendWindowAckSizeLocked(UInt32(2_500_000))
+        sendSetChunkSizeLocked(UInt32(outboundChunkSize))
         sendConnectCommandLocked()
     }
 
@@ -308,7 +309,7 @@ final class RTMPClient {
     private func sendConnectCommandLocked() {
         let options: [(String, AMF0Value)] = [
             ("app", .string(appName)),
-            ("flashVer", .string("FMLE/3.0 (compatible; DJILiveBridge/1.0)")),
+            ("flashVer", .string("FMLE/3.0 (compatible; Lavf63.16.100)")),
             ("swfUrl", .string(tcURL())),
             ("tcUrl", .string(tcURL())),
             ("fpad", .boolean(false)),
@@ -409,6 +410,10 @@ final class RTMPClient {
             isFirstChunk = false
         } while offset < payload.count
 
+        if typeId == 20 {
+            let hex = out.prefix(16).map { String(format: "%02x", $0) }.joined()
+            AppLogger.shared.log("[\(label)] chunk header: \(hex) (всего \(out.count) B)", category: "rtmp")
+        }
         statsLock.lock()
         bytesSentWindow += out.count
         statsLock.unlock()
@@ -470,6 +475,11 @@ final class RTMPClient {
     }
 
     private func parseMessagesLocked() {
+        if phase == .connectSent && !loggedFirstServerChunk && !receiveBuffer.isEmpty {
+            loggedFirstServerChunk = true
+            let hex = receiveBuffer.prefix(48).map { String(format: "%02x", $0) }.joined()
+            AppLogger.shared.log("[\(label)] первые байты сервера: \(hex)", category: "rtmp")
+        }
         while !receiveBuffer.isEmpty {
             // Продолжаем текущий чанк?
             if let current = currentChunk {
