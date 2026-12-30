@@ -58,8 +58,12 @@ enum PlatformService {
     static var googleClientID: String? { infoValue("GOOGLE_CLIENT_ID") }
     static var googleClientSecret: String? { infoValue("GOOGLE_CLIENT_SECRET") }
 
-    /// Кастомная схема приложения для OAuth-колбэка (зарегистрирована в Info.plist).
-    static let redirectURI = "djilivebridge://oauth-callback"
+    /// HTTPS redirect URI, который нужно зарегистрировать в Twitch Developer Console.
+    /// Twitch не принимает кастомные URL-схемы в консоли, поэтому авторизация
+    /// возвращается на статичную страницу-мост (pwa/oauth-callback.html, закреплена
+    /// по коммиту через jsDelivr), а та перенаправляет код обратно в приложение
+    /// по схеме djilivebridge:// — её перехватывает ASWebAuthenticationSession.
+    static let redirectURI = "https://cdn.jsdelivr.net/gh/AlexandrMikhailov1990/custom-ot4et@46ba33485488c101f02559e6fbb781b30e5e638d/pwa/oauth-callback.html"
 
     // MARK: URL авторизации
 
