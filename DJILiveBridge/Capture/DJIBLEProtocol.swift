@@ -166,6 +166,16 @@ enum DJICommands {
                    payload: [0x01, 0x01, 0x1A, 0x00, 0x01, 0x02])
     }
 
+    /// Фактический старт стрима: та же команда 0x02/0x8E, что и stop, но последний байт payload = 0x01 (у stop — 0x02).
+    /// На Pocket 3 предыдущая команда 0x08/0x78 лишь сохраняет RTMP URL и параметры:
+    /// RTMP-сокет камера открывает только после этого start-подтверждения, иначе остаётся
+    /// в состоянии «подготовка к трансляции» и на сервере ничего не появляется.
+    static func startStreaming() -> DUMLPacket {
+        DUMLPacket(target: targetStreaming, sequence: 0xEAC9, flags: 0x40,
+                   cmdSet: 0x02, cmdID: 0x8E,
+                   payload: [0x01, 0x01, 0x1A, 0x00, 0x01, 0x01])
+    }
+
     /// Подготовка к трансляции (PrepareToLiveStream).
     static func preparing() -> DUMLPacket {
         DUMLPacket(target: targetStreaming, sequence: 0x8C12, flags: 0x40,
@@ -256,6 +266,13 @@ enum DJIModelIdentifier {
         if lowered.contains("action 6") || lowered.contains("action6") { return "Osmo Action 6" }
         if lowered.contains("osmo") || lowered.contains("dji") { return deviceName }
         return nil
+    }
+
+    /// Модели, которым после RTMP-команды 0x08/0x78 нужен отдельный start-шаг:
+    /// без него Pocket 3 подтверждает приём URL, но RTMP-соединение не открывает.
+    static func needsStartConfirmationStep(modelName: String?) -> Bool {
+        guard let modelName else { return false }
+        return modelName.contains("Pocket 3") || modelName.contains("Pocket3")
     }
 
     /// Модели, которым после Wi-Fi шага нужен configure-шаг стабилизации.

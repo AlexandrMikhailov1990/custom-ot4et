@@ -35,6 +35,13 @@ final class DJIBLETests: XCTestCase {
         XCTAssertEqual(hex(packet.encoded()), expected)
     }
 
+    func testPocketStartStreamingPacketMatchesVector() {
+        // Pocket 3 открывает RTMP-сокет только после этой команды (0x02/0x8E, seq 0xEAC9,
+        // последний байт payload 0x01 = start; у stop та же команда с 0x02).
+        let expected = "551304030208c9ea40028e01011a000101987e"
+        XCTAssertEqual(hex(DJICommands.startStreaming().encoded()), expected)
+    }
+
     func testEncodeParseRoundTrip() {
         let packet = DJICommands.wifiConnect(ssid: "HomeWiFi", password: "secret123")
         let wire = [UInt8](packet.encoded())
@@ -88,6 +95,14 @@ final class DJIBLETests: XCTestCase {
         XCTAssertFalse(DJIModelIdentifier.needsConfigureStep(modelName: "Osmo Action 3"))
         XCTAssertFalse(DJIModelIdentifier.needsConfigureStep(modelName: "Osmo Pocket 3"))
         XCTAssertFalse(DJIModelIdentifier.needsConfigureStep(modelName: nil))
+    }
+
+    func testStartConfirmationOnlyForPocket3() {
+        XCTAssertTrue(DJIModelIdentifier.needsStartConfirmationStep(modelName: "Osmo Pocket 3"))
+        XCTAssertTrue(DJIModelIdentifier.needsStartConfirmationStep(modelName: "Osmo Pocket3"))
+        XCTAssertFalse(DJIModelIdentifier.needsStartConfirmationStep(modelName: "Osmo Action 4"))
+        XCTAssertFalse(DJIModelIdentifier.needsStartConfirmationStep(modelName: "Osmo Action 3"))
+        XCTAssertFalse(DJIModelIdentifier.needsStartConfirmationStep(modelName: nil))
     }
 
     func testPresetMapping() {

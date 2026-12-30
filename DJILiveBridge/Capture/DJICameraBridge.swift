@@ -403,13 +403,25 @@ final class DJIBLESession: NSObject, ObservableObject {
         AppLogger.shared.log("RTMP-старт с камеры → \(AppLogger.redacted(urlString: params.url.absoluteString))", category: "dji")
         sendStepLocked(packet: packet, step: "Запуск RTMP с камеры") { [weak self] in
             guard let self else { return }
-            self.pendingStreamParams = nil
-            self.setPhaseLocked(.streaming)
-            AppLogger.shared.log("Камера DJI транслирует напрямую на сервер", category: "dji")
-            let completion = self.streamStartCompletion
-            self.streamStartCompletion = nil
-            completion?(.success(()))
+            if DJIModelIdentifier.needsStartConfirmationStep(modelName: self.connectedModel) {
+                // Pocket 3: ответ на 0x08/0x78 означает лишь «URL принят».
+                // Реальное открытие RTMP-сокета — после отдельной start-команды 0x02/0x8E (0xEAC9).
+                self.sendStepLocked(packet: DJICommands.startStreaming(), step: "Подтверждение запуска RTMP") { [weak self] in
+                    self?.finishStreamStartLocked()
+                }
+            } else {
+                self.finishStreamStartLocked()
+            }
         }
+    }
+
+    private func finishStreamStartLocked() {
+        pendingStreamParams = nil
+        setPhaseLocked(.streaming)
+        AppLogger.shared.log("Камера DJI транслирует напрямую на сервер", category: "dji")
+        let completion = streamStartCompletion
+        streamStartCompletion = nil
+        completion?(.success(()))
     }
 
     // MARK: Отправка с ретраями и таймаутом
