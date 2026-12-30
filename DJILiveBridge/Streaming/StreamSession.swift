@@ -77,6 +77,10 @@ final class StreamSession: ObservableObject {
     private let sessionQueue = DispatchQueue(label: "stream.session", qos: .userInitiated)
     nonisolated(unsafe) private var lastVideoConfigTag: Data?
     nonisolated(unsafe) private var lastAudioConfigTag: Data?
+    /// Локальный RTMP-релей прямого режима DJI (sessionQueue/MainActor).
+    nonisolated(unsafe) private var relayServer: RTMPRelayServer?
+    /// База таймстампов релейного потока камеры (sessionQueue).
+    nonisolated(unsafe) private var relayBaseTimestampMs: UInt32?
     private var audioSource: AudioSource = .none
 
     // Аудио-микшер: буферы по источникам, на вход кодера — 48 кГц стерео.
@@ -141,6 +145,9 @@ final class StreamSession: ObservableObject {
         if directMode {
             bridge?.stopDirectRTMP()
         }
+        relayServer?.stop()
+        relayServer = nil
+        relayBaseTimestampMs = nil
         bridge?.stop()
         micCapture?.stop()
         sessionQueue.async { [weak self] in
@@ -249,6 +256,29 @@ final class StreamSession: ObservableObject {
                     self.failStart(error)
                 }
             }
+        }
+    }
+
+    /// Тег от DJI-камеры с локального релея: нормализуем таймстамп и форвардим
+    /// в publishing-клиенты назначений. Вызывать только на sessionQueue.
+    private func handleRelayTag(typeId: UInt8, timestampMs: UInt32, payload: Data) {
+        if relayBaseTimestampMs == nil {
+            relayBaseTimestampMs = timestampMs
+        }
+        let base = relayBaseTimestampMs ?? 0
+        let normalized = Int64(timestampMs) - Int64(base)
+        let timestamp = normalized > 0 ? Int(normalized) : 0
+
+        // Конфиг-теги (packetType 0) кэшируем для клиентов, подключившихся позже.
+        if payload.count > 1, payload[1] == 0 {
+            if typeId == 9 {
+                lastVideoConfigTag = payload
+            } else if typeId == 8 {
+                lastAudioConfigTag = payload
+            }
+        }
+        for client in clients.values where client.isPublishing {
+            client.sendTag(typeId: typeId, payload: payload, timestampMs: timestamp)
         }
     }
 
@@ -448,7 +478,9 @@ final class StreamSession: ObservableObject {
             if client.isPublishing { publishingCount += 1 }
         }
         if directMode {
-            measuredEgressBps = 0
+            // Релейный режим: байты честно посчитаны из RTMP-клиентов выше,
+            // адаптации битрейта нет (кодером камеры мы не управляем).
+            measuredEgressBps = totalBytes * 8
             return
         }
         measuredEgressBps = totalBytes * 8
