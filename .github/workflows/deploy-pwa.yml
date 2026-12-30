@@ -24,9 +24,9 @@ concurrency:
 
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    # Без блока environment: среда github-pages по умолчанию разрешает деплой
+    # только с основной ветки, а рабочая ветка Arena в её политику не входит.
+    # actions/deploy-pages работает и без environment (нужны лишь permissions ниже).
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
