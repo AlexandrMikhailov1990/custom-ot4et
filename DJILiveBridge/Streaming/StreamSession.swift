@@ -244,24 +244,6 @@ final class StreamSession: ObservableObject {
 
         let relay = RTMPRelayServer()
         relayServer = relay
-        relay.onTag = { [weak self] typeId, timestampMs, payload in
-            guard let self else { return }
-            self.sessionQueue.async {
-                self.handleRelayTag(typeId: typeId, timestampMs: timestampMs, payload: payload)
-            }
-        }
-        relay.onPublish = { [weak self] in
-            AppLogger.shared.log("Камера публикует поток на локальный релей", category: "session")
-            Task { @MainActor in
-                guard let self else { return }
-                self.isStarting = false
-                self.isLive = true
-                self.beginLiveTimersIfNeeded()
-            }
-        }
-        relay.onError = { message in
-            AppLogger.shared.log("Релей RTMP: \(message)", category: "session")
-        }
         relay.start()
 
         currentVideoBitrateBps = config.preset.videoBitrateBps
