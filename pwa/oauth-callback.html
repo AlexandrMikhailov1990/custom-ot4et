@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Возврат в DJI Live Bridge</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0e14; color: #e6edf3; font-family: -apple-system, system-ui, sans-serif; }
+    main { max-width: 420px; padding: 24px; text-align: center; }
+    a { color: #58a6ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>DJI Live Bridge</h1>
+    <p id="status">Возврат в приложение…</p>
+    <p><a id="open-app" href="djilivebridge://oauth-callback">Открыть приложение вручную</a></p>
+  </main>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var target = new URL("djilivebridge://oauth-callback");
+      params.forEach(function (value, key) {
+        target.searchParams.set(key, value);
+      });
+      var link = document.getElementById("open-app");
+      link.href = target.toString();
+      if (params.has("code") || params.has("error")) {
+        window.location.replace(target.toString());
+      } else {
+        document.getElementById("status").textContent =
+          "Параметры авторизации не найдены. Вернитесь в приложение и попробуйте войти ещё раз.";
+      }
+    })();
+  </script>
+</body>
+</html>
