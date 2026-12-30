@@ -262,12 +262,10 @@ final class RTMPClient {
         startReceiveLoopLocked()
     }
 
-    private func handleHandshakeCompleteLocked(s1Time: Data) {
-        var c2 = Data()
-        c2.append(s1Time)                                  // echoed S1.time
-        c2.append(contentsOf: [0, 0, 0, 0])                // time2
-        c2.append(contentsOf: randomBytes(1528))           // random
-        sendRawLocked(c2, completion: nil)
+    private func handleHandshakeCompleteLocked(s1: Data) {
+        // C2 — точное эхо S1 целиком (ffmpeg/librtmp так и делают): строгие серверы
+        // сверяют и random-часть; свой random вместо неё они отбраковывают закрытием.
+        sendRawLocked(s1, completion: nil)
 
         phase = .connectSent
         AppLogger.shared.log("[\(label)] handshake завершён, отправляю connect", category: "rtmp")
@@ -454,9 +452,9 @@ final class RTMPClient {
     private func processReceiveBufferLocked() {
         if phase == .handshakeReceive {
             guard receiveBuffer.count >= 3073 else { return } // S0 + S1 + S2
-            let s1Time = receiveBuffer.subdata(in: 1..<5)
+            let s1 = receiveBuffer.subdata(in: 1..<1537)
             receiveBuffer.removeFirst(3073)
-            handleHandshakeCompleteLocked(s1Time: s1Time)
+            handleHandshakeCompleteLocked(s1: s1)
         }
         parseMessagesLocked()
     }
