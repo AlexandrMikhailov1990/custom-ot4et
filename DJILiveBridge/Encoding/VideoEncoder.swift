@@ -197,7 +197,10 @@ final class VideoEncoder {
 
         let seconds = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
         let ptsMs = seconds.isFinite && seconds > 0 ? Int(seconds * 1000) : 0
-        onEncoded?(EncodedVideoFrame(data: H264AnnexBParser.toAVCC(rawData),
+        // VideoToolbox отдаёт кадры УЖЕ в AVCC (4-байтовые префиксы длины) — именно
+        // тот формат, что нужен FLV. Конвертер AnnexB→AVCC здесь всё портил: искал
+        // start code'ы в AVCC-данных и для большинства кадров возвращал пустой результат.
+        onEncoded?(EncodedVideoFrame(data: rawData,
                                      isKeyFrame: isKeyFrame,
                                      ptsMs: ptsMs))
     }
