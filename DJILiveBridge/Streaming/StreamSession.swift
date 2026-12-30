@@ -237,6 +237,10 @@ final class StreamSession: ObservableObject {
     }
 
     private func startDirectMode(bridge: CameraBridge, config: Config) {
+        // Камера публикует поток НЕ напрямую на Twitch, а на локальный релей
+        // в этом приложении (по Wi-Fi телефона): камере не нужны интернет и DNS,
+        // а приложение перепубликует FLV-теги своим RTMP-клиентом на назначение.
+        // Ключ в URL камеры игнорируется — настоящий ключ берётся из назначения.
         guard !config.destinations.isEmpty else {
             failStart(CameraBridgeError.directRTMPUnsupported)
             return
@@ -244,17 +248,72 @@ final class StreamSession: ObservableObject {
 
         let relay = RTMPRelayServer()
         relayServer = relay
+        relay.onTag = { [weak self] typeId, timestampMs, payload in
+            guard let self else { return }
+            self.sessionQueue.async {
+                self.handleRelayTag(typeId: typeId, timestampMs: timestampMs, payload: payload)
+            }
+        }
+        relay.onPublish = { [weak self] in
+            AppLogger.shared.log("Камера публикует поток на локальный релей", category: "session")
+            Task { @MainActor in
+                guard let self else { return }
+                self.isStarting = false
+                self.isLive = true
+                self.beginLiveTimersIfNeeded()
+            }
+        }
+        relay.onError = { message in
+            AppLogger.shared.log("Релей RTMP: \(message)", category: "session")
+        }
         relay.start()
 
+        for (destination, url) in config.destinations {
+            let client = RTMPClient(destinationID: destination.id, label: destination.name, publishURL: url)
+            clients[destination.id] = client
+            destinationStates[destination.id] = .connecting
+            client.onStateChange = { [weak self] state in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.destinationStates[destination.id] = state
+                    if case .failed(let message) = state {
+                        self.warningText = "\(destination.name): \(message)"
+                    }
+                    self.refreshLiveFlag()
+                }
+            }
+            client.onPublishReady = { [weak self] readyClient in
+                guard let self else { return }
+                self.sessionQueue.async {
+                    // Клиент мог подключиться позже камеры: досылаем кэшированные
+                    // конфиг-теги, полученные от камеры через релей.
+                    if let tag = self.lastVideoConfigTag {
+                        readyClient.sendTag(typeId: 9, payload: tag, timestampMs: 0)
+                    }
+                    if let tag = self.lastAudioConfigTag {
+                        readyClient.sendTag(typeId: 8, payload: tag, timestampMs: 0)
+                    }
+                }
+            }
+            client.connect()
+        }
         currentVideoBitrateBps = config.preset.videoBitrateBps
 
         bridge.startDirectRTMP(url: RTMPRelayServer.publishURL) { [weak self] result in
-            Task { @MainActor in
-                guard let self else { return }
-                switch result {
-                case .success:
-                    AppLogger.shared.log("Камера приняла адрес локального релейного RTMP", category: "session")
-                case .failure(let error):
+            switch result {
+            case .success:
+                AppLogger.shared.log("Камера приняла адрес локального релейного RTMP", category: "session")
+                // Страховка: если камера так и не опубликуется на релей
+                // (не ассоциировалась с точкой телефона и т.п.) — подсказываем.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+                    Task { @MainActor in
+                        guard let self, !self.isLive else { return }
+                        self.warningText = "Камера не подключилась к приложению. Проверьте точку доступа телефона и Wi-Fi камеры."
+                    }
+                }
+            case .failure(let error):
+                Task { @MainActor in
+                    guard let self else { return }
                     self.relayServer?.stop()
                     self.relayServer = nil
                     for client in self.clients.values { client.disconnect() }

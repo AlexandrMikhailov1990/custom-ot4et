@@ -681,18 +681,430 @@ final class RTMPClient {
 
 // MARK: - Локальный RTMP-релей (принимает publish с DJI-камеры по локальной сети)
 
-/// TEMP BISECT STUB.
+/// Мини-сервер RTMP (publish-only): DJI-камера публикует FLV-теги на телефон
+/// (точка доступа, IP 172.20.10.1), а StreamSession пересылает их обычным
+/// RTMPClient'ом на настоящее назначение (Twitch и т.д.).
+/// Камера при этом не ходит в интернет и не резолвит DNS — только LAN-достучаемость
+/// до телефона, что и нужно для работы вне дома без роутера.
 final class RTMPRelayServer {
+    /// Полный медиа-тег от камеры: (typeId 8/9, timestamp мс, payload).
     var onTag: ((UInt8, UInt32, Data) -> Void)?
+    /// Камера начала публикацию на релей.
     var onPublish: (() -> Void)?
     var onError: ((String) -> Void)?
 
     static let port: UInt16 = 1935
+    /// Адрес публикации для камеры: IP точки доступа iPhone фиксирован iOS (172.20.10.1).
+    /// Путь/«ключ» произвольны и игнорируются — настоящее назначение задано в приложении.
     static var publishURL: URL { URL(string: "rtmp://172.20.10.1/app/relay")! }
 
-    func start() {
-        AppLogger.shared.log("Релей RTMP (stub)", category: "rtmp")
+    private let queue = DispatchQueue(label: "rtmp.relay.server", qos: .userInitiated)
+    private var listener: NWListener?
+    private var connection: NWConnection?
+    private var buffer = Data()
+    private var handshakeDone = false
+    private var published = false
+
+    private var inboundChunkSize = 128
+    private let outboundChunkSize = 8192
+
+    private struct InboundStreamState {
+        var timestamp: UInt32 = 0
+        var delta: UInt32 = 0
+        var messageLength: Int = 0
+        var messageType: UInt8 = 0
+        var streamID: UInt32 = 0
+        var usesExtendedTimestamp = false
+        var partialData = Data()
     }
 
-    func stop() {}
+    private var inboundStreams: [UInt32: InboundStreamState] = [:]
+    private var currentChunk: (csid: UInt32, remaining: Int)?
+
+    func start() {
+        queue.async { [weak self] in
+            guard let self, self.listener == nil else { return }
+            let params: NWParameters = NWParameters(tls: nil, tcp: NWProtocolTCP.Options())
+            let port: NWEndpoint.Port = NWEndpoint.Port(rawValue: Self.port)
+            let newListener: NWListener
+            do {
+                newListener = try NWListener(port: port, using: params)
+            } catch {
+                AppLogger.shared.log("Релей RTMP: не удалось создать listener на порту \(Self.port)", category: "rtmp")
+                self.onError?("Не удалось поднять локальный RTMP-релей")
+                return
+            }
+            self.listener = newListener
+            newListener.stateUpdateHandler = { [weak self] state in
+                self?.handleListenerState(state)
+            }
+            newListener.newConnectionHandler = { [weak self] conn in
+                self?.acceptLocked(conn)
+            }
+            newListener.start(queue: self.queue)
+        }
+    }
+
+    func stop() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.connection?.cancel()
+            self.connection = nil
+            self.listener?.cancel()
+            self.listener = nil
+            self.resetParserLocked()
+        }
+    }
+
+    // MARK: Соединение камеры
+
+    private func acceptLocked(_ conn: NWConnection) {
+        guard connection == nil else {
+            AppLogger.shared.log("Релей RTMP: второе подключение отклонено", category: "rtmp")
+            conn.cancel()
+            return
+        }
+        connection = conn
+        resetParserLocked()
+        conn.stateUpdateHandler = { [weak self] state in
+            self?.handleConnectionState(state)
+        }
+        conn.start(queue: queue)
+    }
+
+    private func handleListenerState(_ state: NWListener.State) {
+        switch state {
+        case .ready:
+            AppLogger.shared.log("Релей RTMP готов (порт \(Self.port)), ждём камеру…", category: "rtmp")
+        case .failed(let error):
+            let message: String = error.localizedDescription
+            AppLogger.shared.log("Релей RTMP: listener ошибка \(message)", category: "rtmp")
+            onError?("Локальный релей RTMP недоступен: \(message)")
+        default:
+            break
+        }
+    }
+
+    private func handleConnectionState(_ state: NWConnection.State) {
+        switch state {
+        case .ready:
+            AppLogger.shared.log("Релей RTMP: камера подключилась", category: "rtmp")
+            receiveLocked()
+        case .failed(let error):
+            let message: String = error.localizedDescription
+            AppLogger.shared.log("Релей RTMP: соединение закрыто (\(message))", category: "rtmp")
+            teardownConnectionLocked()
+        case .cancelled:
+            teardownConnectionLocked()
+        default:
+            break
+        }
+    }
+
+    private func teardownConnectionLocked() {
+        connection = nil
+        published = false
+        resetParserLocked()
+    }
+
+    private func resetParserLocked() {
+        buffer = Data()
+        handshakeDone = false
+        inboundChunkSize = 128
+        inboundStreams = [:]
+        currentChunk = nil
+    }
+
+    private func receiveLocked() {
+        connection?.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, isComplete, error in
+            guard let self else { return }
+            if let error {
+                AppLogger.shared.log("Релей RTMP: ошибка приёма \(error.localizedDescription)", category: "rtmp")
+                self.teardownConnectionLocked()
+                return
+            }
+            if let data, !data.isEmpty {
+                self.buffer.append(data)
+                self.processBufferLocked()
+            }
+            if isComplete {
+                self.teardownConnectionLocked()
+                return
+            }
+            if self.connection != nil {
+                self.receiveLocked()
+            }
+        }
+    }
+
+    private func processBufferLocked() {
+        if !handshakeDone {
+            guard buffer.count >= 1537 else { return } // C0 + C1
+            let c1 = buffer.subdata(in: 1..<1537)
+            buffer.removeFirst(1537)
+            handshakeDone = true
+            // S0 + S1 (время 0, резерв 0, случайные байты) + S2 (эхо C1 целиком).
+            var reply = Data([0x03])
+            reply.append(contentsOf: [UInt8](repeating: 0, count: 8))
+            for _ in 0..<1528 {
+                let randomByte = UInt8.random(in: 0...255)
+                reply.append(randomByte)
+            }
+            reply.append(c1)
+            sendRawLocked(reply)
+            AppLogger.shared.log("Релей RTMP: handshake завершён", category: "rtmp")
+        }
+        parseMessagesLocked()
+    }
+
+    // MARK: Приём и парсинг чанков (та же логика, что у RTMPClient)
+
+    private func parseMessagesLocked() {
+        while !buffer.isEmpty {
+            // Продолжаем текущий чанк?
+            if let current = currentChunk {
+                let take = min(current.remaining, buffer.count)
+                guard take > 0 else { break }
+                let slice = buffer.prefix(take)
+                buffer.removeFirst(take)
+                currentChunk?.remaining -= take
+                if currentChunk?.remaining == 0 { currentChunk = nil }
+                guard var stream = inboundStreams[current.csid] else { continue }
+                stream.partialData.append(slice)
+                inboundStreams[current.csid] = stream
+                if stream.partialData.count >= stream.messageLength {
+                    let payload = stream.partialData
+                    let type = stream.messageType
+                    let timestamp = stream.timestamp
+                    stream.partialData = Data()
+                    inboundStreams[current.csid] = stream
+                    dispatchMessageLocked(typeId: type, timestamp: timestamp, payload: payload)
+                }
+                continue
+            }
+
+            // Новый заголовок чанка.
+            guard let header = parseChunkHeaderLocked() else { break }
+            buffer.removeFirst(header.totalLength)
+
+            var stream = inboundStreams[header.csid] ?? InboundStreamState()
+            switch header.fmt {
+            case 0:
+                stream.timestamp = header.extendedTimestamp ?? header.field24
+                stream.messageLength = header.messageLength ?? 0
+                stream.messageType = header.messageType ?? 0
+                stream.streamID = header.streamID ?? 0
+                stream.usesExtendedTimestamp = header.isExtended
+            case 1:
+                stream.delta = header.extendedTimestamp ?? header.field24
+                stream.timestamp &+= stream.delta
+                stream.messageLength = header.messageLength ?? 0
+                stream.messageType = header.messageType ?? 0
+                stream.usesExtendedTimestamp = header.isExtended
+            case 2:
+                stream.delta = header.extendedTimestamp ?? header.field24
+                stream.timestamp &+= stream.delta
+                stream.usesExtendedTimestamp = header.isExtended
+            default:
+                break // fmt3: всё как в прошлый раз
+            }
+            inboundStreams[header.csid] = stream
+
+            let remaining = stream.messageLength - stream.partialData.count
+            if remaining <= 0 {
+                let payload = stream.partialData
+                let type = stream.messageType
+                let timestamp = stream.timestamp
+                stream.partialData = Data()
+                inboundStreams[header.csid] = stream
+                dispatchMessageLocked(typeId: type, timestamp: timestamp, payload: payload)
+            } else {
+                currentChunk = (csid: header.csid, remaining: min(inboundChunkSize, remaining))
+            }
+        }
+    }
+
+    private struct ParsedHeader {
+        var fmt: Int
+        var csid: UInt32
+        var field24: UInt32
+        var isExtended: Bool
+        var extendedTimestamp: UInt32?
+        var messageLength: Int?
+        var messageType: UInt8?
+        var streamID: UInt32?
+        var totalLength: Int
+    }
+
+    /// Парсит заголовок из начала буфера; nil — данных пока не хватает.
+    private func parseChunkHeaderLocked() -> ParsedHeader? {
+        let bytes = [UInt8](buffer.prefix(18))
+        guard let first = bytes.first else { return nil }
+        let fmt = Int(first >> 6)
+        var csid = UInt32(first & 0x3F)
+        var index = 1
+        if csid == 0 {
+            guard bytes.count > index else { return nil }
+            csid = UInt32(bytes[index]) + 64
+            index += 1
+        } else if csid == 1 {
+            guard bytes.count > index + 1 else { return nil }
+            csid = (UInt32(bytes[index]) << 8 | UInt32(bytes[index + 1])) + 64
+            index += 2
+        }
+
+        let fieldLength = [11, 7, 3, 0][fmt]
+        var needed = index + fieldLength
+        if fmt == 3, let previous = inboundStreams[csid], previous.usesExtendedTimestamp {
+            needed += 4
+        }
+        guard bytes.count >= needed else { return nil }
+
+        func u24(at offset: Int) -> UInt32 {
+            UInt32(bytes[offset]) << 16 | UInt32(bytes[offset + 1]) << 8 | UInt32(bytes[offset + 2])
+        }
+
+        var header = ParsedHeader(fmt: fmt, csid: csid, field24: 0, isExtended: false,
+                                  extendedTimestamp: nil, messageLength: nil, messageType: nil,
+                                  streamID: nil, totalLength: index + fieldLength)
+        switch fmt {
+        case 0:
+            header.field24 = u24(at: index)
+            header.messageLength = Int(u24(at: index + 3))
+            header.messageType = bytes[index + 6]
+            let s = index + 7
+            header.streamID = UInt32(bytes[s]) | UInt32(bytes[s + 1]) << 8 | UInt32(bytes[s + 2]) << 16 | UInt32(bytes[s + 3]) << 24
+        case 1:
+            header.field24 = u24(at: index)
+            header.messageLength = Int(u24(at: index + 3))
+            header.messageType = bytes[index + 6]
+        case 2:
+            header.field24 = u24(at: index)
+        default:
+            break
+        }
+
+        header.isExtended = fmt < 3 && header.field24 == 0xFF_FFFF
+        if header.isExtended {
+            guard bytes.count >= index + fieldLength + 4 else { return nil }
+            let extOffset = index + fieldLength
+            header.extendedTimestamp = UInt32(bytes[extOffset]) << 24
+                | UInt32(bytes[extOffset + 1]) << 16
+                | UInt32(bytes[extOffset + 2]) << 8
+                | UInt32(bytes[extOffset + 3])
+            header.totalLength += 4
+        } else if fmt == 3, let previous = inboundStreams[csid], previous.usesExtendedTimestamp {
+            header.totalLength += 4
+        }
+        return header
+    }
+
+    private func dispatchMessageLocked(typeId: UInt8, timestamp: UInt32, payload: Data) {
+        switch typeId {
+        case 1: // Set Chunk Size от камеры
+            if payload.count >= 4 {
+                inboundChunkSize = min(16 * 1024 * 1024, max(1, Int(payload.uint32BigEndian)))
+            }
+        case 20: // Команды AMF0
+            handleCommandLocked(AMF0Decoder.decodeAll(payload))
+        case 8, 9: // Аудио/видео теги — наверх в сессию
+            onTag?(typeId, timestamp, payload)
+        default:
+            break // ACK / user control / прочее игнорируем
+        }
+    }
+
+    private func handleCommandLocked(_ values: [AMF0Value]) {
+        guard let name = values.first?.stringValue else { return }
+        var transaction = 0.0
+        if values.count > 1, let value = values[1].numberValue {
+            transaction = value
+        }
+        switch name {
+        case "connect":
+            // Сначала размер чанка и окно подтверждений, затем _result.
+            let chunkSizePayload: Data = Data(UInt32(32768).bigEndianAMFBytes)
+            let windowAckPayload: Data = Data(UInt32(2_500_000).bigEndianAMFBytes)
+            sendMessageLocked(typeId: 1, payload: chunkSizePayload, csid: 2, streamId: 0, timestampMs: 0)
+            sendMessageLocked(typeId: 5, payload: windowAckPayload, csid: 2, streamId: 0, timestampMs: 0)
+            let info: [(String, AMF0Value)] = [
+                ("level", .string("status")),
+                ("code", .string("NetConnection.Connect.Success")),
+                ("description", .string("Connection succeeded.")),
+                ("capabilities", .number(239)),
+                ("objectEncoding", .number(0)),
+            ]
+            let connectArgs: [AMF0Value] = [.null, .object(info)]
+            let payload = AMF0Value.encodeCommand(name: "_result", transaction: transaction, args: connectArgs)
+            sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 0, timestampMs: 0)
+        case "createStream":
+            let createArgs: [AMF0Value] = [.null, .number(1)]
+            let payload = AMF0Value.encodeCommand(name: "_result", transaction: transaction, args: createArgs)
+            sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 0, timestampMs: 0)
+        case "publish", "FCpublish":
+            let info: [(String, AMF0Value)] = [
+                ("level", .string("status")),
+                ("code", .string("NetStream.Publish.Start")),
+                ("description", .string("Publishing.")),
+            ]
+            let publishArgs: [AMF0Value] = [.null, .object(info)]
+            let payload = AMF0Value.encodeCommand(name: "onStatus", transaction: 0, args: publishArgs)
+            sendMessageLocked(typeId: 20, payload: payload, csid: 8, streamId: 1, timestampMs: 0)
+            if !published {
+                published = true
+                AppLogger.shared.log("Релей RTMP: камера опубликовала поток", category: "rtmp")
+                onPublish?()
+            }
+        case "deleteStream", "FCUnpublish":
+            published = false
+        default:
+            break
+        }
+    }
+
+    // MARK: Отправка камере
+
+    private func sendRawLocked(_ data: Data) {
+        guard let connection else { return }
+        connection.send(content: data, completion: .contentProcessed { _ in })
+    }
+
+    /// Отправка одного сообщения: fmt0 на первом чанке, fmt3 — на последующих.
+    private func sendMessageLocked(typeId: UInt8, payload: Data, csid: UInt32, streamId: UInt32, timestampMs: UInt32) {
+        guard let connection else { return }
+        var out = Data()
+        out.reserveCapacity(payload.count + 16)
+
+        let useExtended = timestampMs >= 0xFF_FFFF
+        let tsField = useExtended ? UInt32(0xFF_FFFF) : timestampMs
+        out.append(UInt8(csid & 0x3F))
+        out.append(contentsOf: [UInt8((tsField >> 16) & 0xFF), UInt8((tsField >> 8) & 0xFF), UInt8(tsField & 0xFF)])
+        let length = payload.count
+        out.append(contentsOf: [UInt8((length >> 16) & 0xFF), UInt8((length >> 8) & 0xFF), UInt8(length & 0xFF)])
+        out.append(typeId)
+        out.append(contentsOf: [UInt8(streamId & 0xFF), UInt8((streamId >> 8) & 0xFF),
+                                UInt8((streamId >> 16) & 0xFF), UInt8((streamId >> 24) & 0xFF)])
+        if useExtended {
+            out.append(contentsOf: timestampMs.bigEndianAMFBytes)
+        }
+
+        var offset = 0
+        var isFirstChunk = true
+        repeat {
+            if !isFirstChunk {
+                out.append(0xC0 | UInt8(csid & 0x3F))
+                if useExtended {
+                    out.append(contentsOf: timestampMs.bigEndianAMFBytes)
+                }
+            }
+            let take = min(outboundChunkSize, payload.count - offset)
+            if take > 0 {
+                out.append(payload.subdata(in: offset..<(offset + take)))
+                offset += take
+            }
+            isFirstChunk = false
+        } while offset < payload.count
+
+        connection.send(content: out, completion: .contentProcessed { _ in })
+    }
 }
