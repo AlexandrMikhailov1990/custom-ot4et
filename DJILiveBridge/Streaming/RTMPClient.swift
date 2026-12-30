@@ -269,6 +269,7 @@ final class RTMPClient {
         sendRawLocked(c2, completion: nil)
 
         phase = .connectSent
+        AppLogger.shared.log("[\(label)] handshake завершён, отправляю connect", category: "rtmp")
         sendSetChunkSizeLocked(UInt32(outboundChunkSize))
         sendWindowAckSizeLocked(UInt32(2_500_000))
         sendConnectCommandLocked()
@@ -429,7 +430,15 @@ final class RTMPClient {
                 self.receiveBuffer.append(data)
                 self.processReceiveBufferLocked()
             }
-            if !isComplete, self.connection != nil, self.phase != .idle {
+            if isComplete {
+                // EOF от сервера посреди рукопожатия/публикации: раньше приём просто
+                // останавливался, и клиент висел в «Подключение…» без единой строки в логе.
+                if self.phase != .idle {
+                    self.scheduleReconnectLocked(reason: "Сервер закрыл соединение")
+                }
+                return
+            }
+            if self.connection != nil, self.phase != .idle {
                 self.startReceiveLoopLocked()
             }
         }
@@ -606,7 +615,11 @@ final class RTMPClient {
         case 4: // User Control
             break
         case 20: // Command (AMF0)
-            handleCommandLocked(AMF0Decoder.decodeAll(payload))
+            let values = AMF0Decoder.decodeAll(payload)
+            if let name = values.first?.stringValue {
+                AppLogger.shared.log("[\(label)] команда сервера: \(name)", category: "rtmp")
+            }
+            handleCommandLocked(values)
         default:
             break // ACK / peer bandwidth / прочее не требует действий
         }
