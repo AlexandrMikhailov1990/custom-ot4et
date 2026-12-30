@@ -237,22 +237,73 @@ final class StreamSession: ObservableObject {
     }
 
     private func startDirectMode(bridge: CameraBridge, config: Config) {
-        guard let first = config.destinations.first else {
+        guard !config.destinations.isEmpty else {
             failStart(CameraBridgeError.directRTMPUnsupported)
             return
         }
-        destinationStates[first.destination.id] = .connecting
-        bridge.startDirectRTMP(url: first.publishURL) { [weak self] result in
+
+        let relay = RTMPRelayServer()
+        relayServer = relay
+        relay.onTag = { [weak self] typeId, timestampMs, payload in
+            guard let self else { return }
+            self.sessionQueue.async {
+                self.handleRelayTag(typeId: typeId, timestampMs: timestampMs, payload: payload)
+            }
+        }
+        relay.onPublish = { [weak self] in
+            AppLogger.shared.log("Камера публикует поток на локальный релей", category: "session")
+            Task { @MainActor in
+                guard let self else { return }
+                self.isStarting = false
+                self.isLive = true
+                self.beginLiveTimersIfNeeded()
+            }
+        }
+        relay.onError = { message in
+            AppLogger.shared.log("Релей RTMP: \(message)", category: "session")
+        }
+        relay.start()
+
+        for (destination, url) in config.destinations {
+            let client = RTMPClient(destinationID: destination.id, label: destination.name, publishURL: url)
+            clients[destination.id] = client
+            destinationStates[destination.id] = .connecting
+            client.onStateChange = { [weak self] state in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.destinationStates[destination.id] = state
+                    if case .failed(let message) = state {
+                        self.warningText = "\(destination.name): \(message)"
+                    }
+                    self.refreshLiveFlag()
+                }
+            }
+            client.onPublishReady = { [weak self] readyClient in
+                guard let self else { return }
+                self.sessionQueue.async {
+                    if let tag = self.lastVideoConfigTag {
+                        readyClient.sendTag(typeId: 9, payload: tag, timestampMs: 0)
+                    }
+                    if let tag = self.lastAudioConfigTag {
+                        readyClient.sendTag(typeId: 8, payload: tag, timestampMs: 0)
+                    }
+                }
+            }
+            client.connect()
+        }
+        currentVideoBitrateBps = config.preset.videoBitrateBps
+
+        bridge.startDirectRTMP(url: RTMPRelayServer.publishURL) { [weak self] result in
             Task { @MainActor in
                 guard let self else { return }
                 switch result {
                 case .success:
-                    self.beginLiveTimers()
-                    self.destinationStates[first.destination.id] = .publishing
-                    self.isStarting = false
-                    self.isLive = true
-                    AppLogger.shared.log("Прямой эфир с DJI-камеры запущен", category: "session")
+                    AppLogger.shared.log("Камера приняла адрес локального релейного RTMP", category: "session")
                 case .failure(let error):
+                    self.relayServer?.stop()
+                    self.relayServer = nil
+                    for client in self.clients.values { client.disconnect() }
+                    self.clients.removeAll()
                     self.failStart(error)
                 }
             }
