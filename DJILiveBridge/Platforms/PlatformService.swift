@@ -438,9 +438,10 @@ enum PlatformService {
         guard (1...65535).contains(portValue),
               let nwPort = NWEndpoint.Port(rawValue: UInt16(portValue)) else { return false }
         let useTLS = url.scheme?.lowercased() == "rtmps"
+        let tcpOptions = NWProtocolTCP.Options()
         let parameters: NWParameters = useTLS
-            ? NWParameters(tls: NWProtocolTLS.Options(), tcp: NWProtocolTCP.Options())
-            : NWParameters()
+            ? NWParameters(tls: NWProtocolTLS.Options(), tcp: tcpOptions)
+            : NWParameters(tls: nil, tcp: tcpOptions)
         let connection = NWConnection(to: NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: nwPort), using: parameters)
         return await withCheckedContinuation { continuation in
             let queue = DispatchQueue(label: "reachability.check")

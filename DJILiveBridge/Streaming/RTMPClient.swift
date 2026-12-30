@@ -146,13 +146,14 @@ final class RTMPClient {
             return
         }
 
-        let parameters: NWParameters
-        if useTLS {
-            parameters = NWParameters(tls: NWProtocolTLS.Options(), tcp: NWProtocolTCP.Options())
-        } else {
-            parameters = NWParameters()
-        }
-        parameters.allowLocalEndpointReuse = true
+        // Явные TCP-опции в обоих режимах: голый NWParameters() на текущих iOS
+        // отклоняется на этапе создания flow (NWError 22, EINVAL, вечный .waiting),
+        // соединение не доходит даже до DNS/TCP. allowLocalEndpointReuse без
+        // локального endpoint не нужен и туда же.
+        let tcpOptions = NWProtocolTCP.Options()
+        let parameters: NWParameters = useTLS
+            ? NWParameters(tls: NWProtocolTLS.Options(), tcp: tcpOptions)
+            : NWParameters(tls: nil, tcp: tcpOptions)
 
         let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: nwPort)
         let connection = NWConnection(to: endpoint, using: parameters)
