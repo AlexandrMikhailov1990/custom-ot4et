@@ -264,33 +264,6 @@ final class StreamSession: ObservableObject {
         }
         relay.start()
 
-        for (destination, url) in config.destinations {
-            let client = RTMPClient(destinationID: destination.id, label: destination.name, publishURL: url)
-            clients[destination.id] = client
-            destinationStates[destination.id] = .connecting
-            client.onStateChange = { [weak self] state in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.destinationStates[destination.id] = state
-                    if case .failed(let message) = state {
-                        self.warningText = "\(destination.name): \(message)"
-                    }
-                    self.refreshLiveFlag()
-                }
-            }
-            client.onPublishReady = { [weak self] readyClient in
-                guard let self else { return }
-                self.sessionQueue.async {
-                    if let tag = self.lastVideoConfigTag {
-                        readyClient.sendTag(typeId: 9, payload: tag, timestampMs: 0)
-                    }
-                    if let tag = self.lastAudioConfigTag {
-                        readyClient.sendTag(typeId: 8, payload: tag, timestampMs: 0)
-                    }
-                }
-            }
-            client.connect()
-        }
         currentVideoBitrateBps = config.preset.videoBitrateBps
 
         bridge.startDirectRTMP(url: RTMPRelayServer.publishURL) { [weak self] result in
