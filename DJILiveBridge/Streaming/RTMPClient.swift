@@ -229,7 +229,11 @@ final class RTMPClient {
     private func scheduleConnectWatchdogLocked() {
         connectWatchdog?.cancel()
         let item = DispatchWorkItem { [weak self] in
-            guard let self, self.phase == .tcpConnecting || self.phase == .handshakeReceive else { return }
+            // Покрываем все фазы до отправки publish: если сервер молчит после
+            // handshake (нет _result на connect/createStream), без этого клиент
+            // висел в «Подключение…» вечно. publishSent ведёт свой watchdog.
+            guard let self, self.phase == .tcpConnecting || self.phase == .handshakeReceive
+                || self.phase == .connectSent || self.phase == .createStreamSent else { return }
             self.scheduleReconnectLocked(reason: "Тайм-аут подключения (10 с)")
         }
         connectWatchdog = item
