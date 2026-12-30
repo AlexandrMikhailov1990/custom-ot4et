@@ -322,6 +322,8 @@ final class DJIBLESession: NSObject, ObservableObject {
         // и Pocket 3 никогда не получает start-подтверждение RTMP (0xEAC9).
         self.connectedModel = modelByID[peripheral.identifier]
             ?? DJIModelIdentifier.modelName(deviceName: peripheral.name ?? "")
+        // Pocket 3 принимает DUML по fff5, Action — по fff3 (как upstream); ретраи чередуют дальше.
+        self.writeCharIndex = DJIModelIdentifier.needsStartConfirmationStep(modelName: self.connectedModel) ? 0 : 1
         setPhaseLocked(.connecting(device: name))
         central?.connect(peripheral, options: nil)
         AppLogger.shared.log("BLE connect к \(name)", category: "dji")
@@ -577,6 +579,7 @@ final class DJIBLESession: NSObject, ObservableObject {
             pendingTimeoutItem?.cancel()
             pendingTimeoutItem = nil
             pendingPacket = nil
+            AppLogger.shared.log("Камера подтвердила: «\(pendingStepName)»", category: "dji")
             let ack = onAck
             onAck = nil
             onFailure = nil
@@ -638,6 +641,7 @@ extension DJIBLESession: CBCentralManagerDelegate {
             peripheral.delegate = self
             self.peripheral = peripheral
             self.connectedModel = model
+            self.writeCharIndex = DJIModelIdentifier.needsStartConfirmationStep(modelName: model) ? 0 : 1
             stopScanLocked()
             setPhaseLocked(.connecting(device: name))
             central.connect(peripheral, options: nil)

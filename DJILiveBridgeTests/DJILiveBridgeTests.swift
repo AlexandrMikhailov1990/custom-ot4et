@@ -266,3 +266,14 @@ final class AdaptiveBitrateTests: XCTestCase {
         XCTAssertLessThanOrEqual(value, 4_500_000)
     }
 }
+
+final class AppLoggerRedactedTests: XCTestCase {
+    func testRedactedURLHasSingleSlashes() {
+        XCTAssertEqual(
+            AppLogger.redacted(urlString: "rtmp://ingest.example.net/app/SECRETKEY"),
+            "rtmp://ingest.example.net/app/••••")
+        XCTAssertEqual(
+            AppLogger.redacted(urlString: "rtmp://ingest.example.net/app"),
+            "rtmp://ingest.example.net/••••")
+    }
+}

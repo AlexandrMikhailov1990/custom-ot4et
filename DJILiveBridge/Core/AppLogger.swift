@@ -51,7 +51,8 @@ final class AppLogger: @unchecked Sendable {
             components[components.count - 1] = "••••"
         }
         var result = "\(url.scheme ?? "")://\(url.host ?? "")"
-        let path = components.joined(separator: "/")
+        // pathComponents[0] == "/" — без фильтрации join даёт двойной слэш («//app»).
+        let path = components.filter { $0 != "/" }.joined(separator: "/")
         if !path.isEmpty, path != "/" {
             result += path.hasPrefix("/") ? path : "/" + path
         }
