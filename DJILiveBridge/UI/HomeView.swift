@@ -305,24 +305,31 @@ struct HomeView: View {
         let runtimeState = session.destinationStates[destination.id] ?? .idle
         let hasKey = store.hasStreamKey(for: destination)
         return HStack(spacing: 10) {
-            StatusDot(state: session.isLive ? runtimeState : .idle)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(destination.name).font(.body)
-                Text(destination.platform.displayName)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                if let host = URL(string: destination.baseURLString)?.host {
-                    Text(host)
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+            // Тап по строке (кроме тумблера) открывает редактор назначения:
+            // без этого существующие назначения нельзя ни изменить, ни удалить.
+            NavigationLink(value: destination) {
+                HStack(spacing: 10) {
+                    StatusDot(state: session.isLive ? runtimeState : .idle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(destination.name).font(.body)
+                        Text(destination.platform.displayName)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        if let host = URL(string: destination.baseURLString)?.host {
+                            Text(host)
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if destination.isEnabled && !hasKey {
+                        Text("нет ключа")
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
                 }
             }
-            Spacer()
-            if destination.isEnabled && !hasKey {
-                Text("нет ключа")
-                    .font(.caption)
-                    .foregroundColor(.red)
-            }
+            .buttonStyle(.plain)
             Toggle("", isOn: Binding(
                 get: { destination.isEnabled },
                 set: { store.setEnabled($0, for: destination) }
